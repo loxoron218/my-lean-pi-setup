@@ -1,19 +1,20 @@
 # pi-permission-system-lean
 
-Based on [`@gotgenes/pi-permission-system`](https://github.com/gotgenes/pi-packages/tree/main/packages/pi-permission-system) by [Chris Lasher](https://github.com/gotgenes), MIT-licensed (see LICENSE). Upstream is pinned to `42.0.0`.
+Based on [`@gotgenes/pi-permission-system`](https://github.com/gotgenes/pi-packages/tree/main/packages/pi-permission-system) by [Chris Lasher](https://github.com/gotgenes), MIT-licensed (see LICENSE). Upstream is pinned to `46.0.0`.
 
-A description-only lean wrapper: upstream registers one slash command and **zero tools**, so there are no tool schemas to trim. This package re-registers the same command with a shorter description; the name, handler, events, and the whole permission-enforcement engine (per-turn tool hiding, allow/ask/deny gates, subagent forwarding) run the original upstream code untouched.
+A description-only lean wrapper: upstream registers two slash commands and **zero tools**, so there are no tool schemas to trim. This package re-registers the same commands with shorter descriptions; the names, handlers, events, and the whole permission-enforcement engine (per-turn tool hiding, allow/ask/deny gates, subagent forwarding) run the original upstream code untouched.
 
 ## Token numbers
 
-Model-facing startup text is just the one command description (no tools, no parameter schemas, no system-prompt additions). Tokens estimated as `ceil(characters / 4)`:
+Model-facing startup text is just the two command descriptions (no tools, no parameter schemas, no system-prompt additions). Tokens estimated as `ceil(characters / 4)`:
 
 | Command | Upstream | Lean |
 | --- | --- | --- |
-| `/permission-system` | Configure pi-permission-system logging and yolo-mode behavior (61) | Permission-system logging and yolo mode (39) |
-| **Total** | **61 chars → 16 tokens** | **39 chars → 10 tokens** |
+| `/permission-system` | Configure pi-permission-system logging, the permission dialog, and this session's auto-approve (94) | Permission-system logging, dialog, and auto-approve (51) |
+| `/permission-system:auto-approve` | Auto-approve asks every authorizer link defers, for this session only (69) | Auto-approve deferred asks for this session (43) |
+| **Total** | **163 chars → 41 tokens** | **94 chars → 24 tokens** |
 
-Saves **6 tokens (37.5% fewer)**. Absolute saving is small because upstream's only model-facing surface is a single description — see MAINTENANCE.md. The real token win of this extension is dynamic: fully-denied tools stay hidden from the model every turn.
+Saves **17 tokens (41.5% fewer)**. Absolute saving is small because upstream's only model-facing surface is two descriptions — see MAINTENANCE.md. The real token win of this extension is dynamic: fully-denied tools stay hidden from the model every turn.
 
 ## Installation
 
@@ -21,16 +22,16 @@ Saves **6 tokens (37.5% fewer)**. Absolute saving is small because upstream's on
 pi install npm:pi-permission-system-lean
 ```
 
-Do not load this alongside upstream `@gotgenes/pi-permission-system`; both register the same command name.
+Do not load this alongside upstream `@gotgenes/pi-permission-system`; both register the same command names.
 
 ## Usage
 
-Same command as upstream: `/permission-system` (configure logging and yolo mode, or `show`/`path`/`reset`/`help`). Behavior is identical — only the `/help` description is shorter.
+Same commands as upstream: `/permission-system` (configure logging, dialog, and session auto-approve, or `show`/`path`/`reset`/`help`) and `/permission-system:auto-approve` (`on`/`off`/`status`/`help`, session only). Behavior is identical — only the descriptions are shorter.
 
 ## Versions
 
-- Lean wrapper: `42.0.0-lean.1` (`-lean.1`: wrapper-only fix, upstream still `42.0.0`)
-- Upstream dependency is pinned to `@gotgenes/pi-permission-system@42.0.0`.
+- Lean wrapper: `46.0.0-lean.1` (`-lean.1`: wrapper-only fix, upstream still `46.0.0`)
+- Upstream dependency is pinned to `@gotgenes/pi-permission-system@46.0.0`.
 
 ## Development
 
