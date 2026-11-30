@@ -1,13 +1,13 @@
 {
   "schemaVersion": 1,
-  "generatedAt": "2026-11-21T12:51:07.289Z",
+  "generatedAt": "2026-11-30T20:01:55.496Z",
   "estimator": "fixed character proxy: ceil(characters / 4)",
   "piVersion": "1.4.0",
   "totals": {
-    "leanTokens": 1506,
-    "upstreamTokens": 21293,
-    "savedTokens": 19787,
-    "reductionPercent": 92.9
+    "leanTokens": 1505,
+    "upstreamTokens": 21352,
+    "savedTokens": 19847,
+    "reductionPercent": 93
   },
   "extensions": [
     {
@@ -104,9 +104,9 @@
       "directory": "rpiv-ask-user-question-lean",
       "displayName": "Ask User Question",
       "leanPackage": "@ssk_dev/rpiv-ask-user-question-lean",
-      "leanVersion": "2.15.0",
+      "leanVersion": "2.16.0",
       "upstreamPackage": "@juicesharp/rpiv-ask-user-question",
-      "upstreamVersion": "2.15.0",
+      "upstreamVersion": "2.16.0",
       "profiles": [
         {
           "id": "default",
@@ -163,9 +163,9 @@
       "directory": "rpiv-todo-lean",
       "displayName": "Todo",
       "leanPackage": "@ssk_dev/rpiv-todo-lean",
-      "leanVersion": "2.15.0",
+      "leanVersion": "2.16.0",
       "upstreamPackage": "@juicesharp/rpiv-todo",
-      "upstreamVersion": "2.15.0",
+      "upstreamVersion": "2.16.0",
       "profiles": [
         {
           "id": "default",
@@ -192,8 +192,8 @@
             ]
           },
           "upstream": {
-            "totalTokens": 1244,
-            "toolTokens": 1244,
+            "totalTokens": 1303,
+            "toolTokens": 1303,
             "promptDeltaTokens": 0,
             "promptDeltaChars": 0,
             "eventMessageChars": 0,
@@ -203,17 +203,17 @@
             "tools": [
               {
                 "name": "todo",
-                "chars": 4976,
-                "tokens": 1244,
+                "chars": 5211,
+                "tokens": 1303,
                 "descriptionChars": 442,
-                "schemaChars": 2511,
+                "schemaChars": 2746,
                 "snippetChars": 56,
                 "guidelineChars": 1960
               }
             ]
           },
-          "savedTokens": 890,
-          "reductionPercent": 71.5
+          "savedTokens": 949,
+          "reductionPercent": 72.8
         }
       ]
     },
@@ -222,16 +222,16 @@
       "directory": "pi-subagents-lean",
       "displayName": "Subagents",
       "leanPackage": "@ssk_dev/pi-subagents-lean",
-      "leanVersion": "0.26.2",
+      "leanVersion": "0.26.4",
       "upstreamPackage": "@tintinweb/pi-subagents",
-      "upstreamVersion": "0.26.2",
+      "upstreamVersion": "0.26.3",
       "profiles": [
         {
           "id": "default",
           "label": "Default",
           "lean": {
-            "totalTokens": 276,
-            "toolTokens": 276,
+            "totalTokens": 275,
+            "toolTokens": 275,
             "promptDeltaTokens": 0,
             "promptDeltaChars": 0,
             "eventMessageChars": 0,
@@ -241,12 +241,12 @@
             "tools": [
               {
                 "name": "subagent",
-                "chars": 1103,
-                "tokens": 276,
+                "chars": 1097,
+                "tokens": 275,
                 "descriptionChars": 86,
-                "schemaChars": 543,
+                "schemaChars": 594,
                 "snippetChars": 0,
-                "guidelineChars": 463
+                "guidelineChars": 406
               }
             ]
           },
@@ -301,7 +301,7 @@
               }
             ]
           },
-          "savedTokens": 8680,
+          "savedTokens": 8681,
           "reductionPercent": 96.9
         }
       ]
@@ -311,7 +311,7 @@
       "directory": "billion-context-pi-lean",
       "displayName": "Billion Context",
       "leanPackage": "billion-context-pi-lean",
-      "leanVersion": "0.4.2",
+      "leanVersion": "0.5.1",
       "upstreamPackage": "billion-context-pi",
       "upstreamVersion": "0.1.83",
       "profiles": [
