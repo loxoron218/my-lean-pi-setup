@@ -11,11 +11,15 @@ const { default: upstreamActivate } = await jiti.import(
   "../node_modules/@gotgenes/pi-permission-system/src/index.ts",
 );
 
-// Pinned upstream command description (@gotgenes/pi-permission-system@42.0.0).
-// If upstream rewords it, this fails on purpose: update the trim mapping and
-// MAINTENANCE.md.
+// Pinned upstream command descriptions (@gotgenes/pi-permission-system@46.0.0).
+// If upstream rewords them, this fails on purpose: update the trim mapping and
+// MAINTENANCE.md. 45.0.0 replaced yolo mode with session auto-approve and added
+// the /permission-system:auto-approve command.
 const EXPECTED_UPSTREAM_DESCRIPTIONS = {
-  "permission-system": "Configure pi-permission-system logging and yolo-mode behavior",
+  "permission-system":
+    "Configure pi-permission-system logging, the permission dialog, and this session's auto-approve",
+  "permission-system:auto-approve":
+    "Auto-approve asks every authorizer link defers, for this session only",
 };
 
 const tokens = (chars) => Math.ceil(chars / 4);
@@ -82,7 +86,7 @@ describe("command surface", () => {
     );
     assert.deepEqual(
       lean.commands.map(([name]) => name).sort(),
-      ["permission-system"],
+      ["permission-system", "permission-system:auto-approve"],
     );
   });
 
@@ -96,7 +100,7 @@ describe("command surface", () => {
     );
   });
 
-  it("swaps in a shorter lean description (61 chars/16 tok -> 39 chars/10 tok)", () => {
+  it("swaps in shorter lean descriptions (163 chars/41 tok -> 94 chars/24 tok)", () => {
     const lean = activateInto(leanActivate);
     assert.deepEqual(
       Object.fromEntries(
@@ -107,10 +111,10 @@ describe("command surface", () => {
     const chars = (map) => Object.values(map).join("").length;
     const upstreamChars = chars(EXPECTED_UPSTREAM_DESCRIPTIONS);
     const leanChars = chars(LEAN_DESCRIPTIONS);
-    assert.equal(upstreamChars, 61);
-    assert.equal(leanChars, 39);
+    assert.equal(upstreamChars, 163);
+    assert.equal(leanChars, 94);
     assert.ok(leanChars < upstreamChars);
-    assert.deepEqual([tokens(upstreamChars), tokens(leanChars)], [16, 10]);
+    assert.deepEqual([tokens(upstreamChars), tokens(leanChars)], [41, 24]);
   });
 
   it("keeps the upstream handler code untouched", () => {
@@ -140,7 +144,7 @@ describe("command surface", () => {
         "tool_call",
       ],
     );
-    // Upstream 41.x observes @gotgenes/pi-subagents' child lifecycle on
+    // Upstream observes @gotgenes/pi-subagents' child lifecycle on
     // pi.events (session-created/bound/disposed). The facade passes the
     // events object through, so both sides subscribe identically and neither
     // emits during activation.
