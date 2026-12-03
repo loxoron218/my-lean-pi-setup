@@ -21,6 +21,7 @@ const config = JSON.parse(await readFile(configPath, "utf8"));
 const packagesRoot = path.resolve(setupRoot, config.packagesRoot);
 // Not README.*: npm force-packs README.* files and may pick one as the package page.
 const EXTENSION_ZH_README = "README_zh-CN.md";
+const EXTENSION_CHART_DIR = "assets";
 const resultsPath = path.resolve(setupRoot, config.resultsFile);
 // Temporary installs of dev-only upstream packages; removed after measuring.
 const temporaryUpstreamRoots = [];
@@ -52,7 +53,7 @@ async function main() {
 
   printComparison(current, previous);
 
-  const renderedFiles = renderAllReadmes(current, config.extensions);
+  const renderedFiles = new Map([...renderAllReadmes(current, config.extensions), ...renderCharts(current)]);
   const snapshot = {
     schemaVersion: 1,
     generatedAt: new Date().toISOString(),
@@ -77,7 +78,10 @@ async function main() {
       stale.push(relativeDisplay(resultsPath));
     }
     for (const [filePath, expected] of renderedFiles) {
-      const actual = await readFile(filePath, "utf8");
+      const actual = await readFile(filePath, "utf8").catch((error) => {
+        if (error.code === "ENOENT") return undefined;
+        throw error;
+      });
       if (actual !== expected) stale.push(relativeDisplay(filePath));
     }
     if (stale.length > 0) {
@@ -88,7 +92,7 @@ async function main() {
       process.exitCode = 1;
       return;
     }
-    console.log("\n\x1b[32;1mBenchmark snapshot and README blocks are current.\x1b[0m");
+    console.log("\n\x1b[32;1mBenchmark snapshot, charts, and README blocks are current.\x1b[0m");
     return;
   }
 
@@ -342,11 +346,14 @@ function renderSetupReadme(filePath, result, language) {
 }
 
 function extensionSummary(extension, language) {
-  const profile = extension.profiles.find((item) => item.id === "default") ?? extension.profiles[0];
-  if (language === "zh") {
-    return `> **Token 基准：Lean ${format(profile.lean.totalTokens)}，上游 \`${extension.upstreamPackage}@${extension.upstreamVersion}\` ${format(profile.upstream.totalTokens)}，减少 ${profile.reductionPercent.toFixed(1)}%。**`;
-  }
-  return `> **Token benchmark: Lean ${format(profile.lean.totalTokens)}, upstream \`${extension.upstreamPackage}@${extension.upstreamVersion}\` ${format(profile.upstream.totalTokens)} — ${profile.reductionPercent.toFixed(1)}% fewer.**`;
+  const text = chartText[language];
+  const profile = defaultProfile(extension);
+  const alt = text.extensionAlt(format(profile.upstream.totalTokens), format(profile.lean.totalTokens), profile.reductionPercent.toFixed(1));
+  return `<p align="center"><img src="${EXTENSION_CHART_DIR}/${text.file}" alt="${escapeXml(alt)}" width="800"></p>`;
+}
+
+function defaultProfile(extension) {
+  return extension.profiles.find((item) => item.id === "default") ?? extension.profiles[0];
 }
 
 function extensionBenchmark(extension, piVersion, language) {
@@ -356,26 +363,24 @@ function extensionBenchmark(extension, piVersion, language) {
   const upstreamTools = breakdown(profile.upstream, language);
   if (language === "zh") {
     return [
-      `单独启用本扩展时，模型可见的常驻初始化上下文如下：`,
+      "只启用这一个扩展时，模型每轮都会读到的内容：",
       "",
-      "| 版本 | 工具与 Prompt 构成 | 合计 |",
+      "| 版本 | 构成 | 合计 |",
       "| --- | --- | ---: |",
       `| Lean \`${extension.leanPackage}@${extension.leanVersion}\` | ${leanTools} | **${format(profile.lean.totalTokens)}** |`,
       `| 上游 \`${extension.upstreamPackage}@${extension.upstreamVersion}\` | ${upstreamTools} | **${format(profile.upstream.totalTokens)}** |`,
       "",
-      `节省 **${format(profile.savedTokens)} tokens（${profile.reductionPercent.toFixed(1)}%）**。`,
       methodLine(piVersion, "zh"),
     ].join("\n");
   }
   return [
-    "With only this extension enabled, its recurring model-facing initialization contribution is:",
+    "With only this extension enabled, what the model reads on every turn:",
     "",
-    "| Variant | Tool and prompt contribution | Total |",
+    "| Variant | Breakdown | Total |",
     "| --- | --- | ---: |",
     `| Lean \`${extension.leanPackage}@${extension.leanVersion}\` | ${leanTools} | **${format(profile.lean.totalTokens)}** |`,
     `| Upstream \`${extension.upstreamPackage}@${extension.upstreamVersion}\` | ${upstreamTools} | **${format(profile.upstream.totalTokens)}** |`,
     "",
-    `This saves **${format(profile.savedTokens)} tokens (${profile.reductionPercent.toFixed(1)}%)**.`,
     methodLine(piVersion, "en"),
   ].join("\n");
 }
@@ -396,7 +401,7 @@ function profileBenchmark(extension, piVersion, language) {
   }).join("\n");
   if (language === "zh") {
     return [
-      `针对上游 \`${extension.upstreamPackage}@${extension.upstreamVersion}\`，实测结果如下：`,
+      `对比上游 \`${extension.upstreamPackage}@${extension.upstreamVersion}\`，不同配置下的结果：`,
       "",
       "| 配置 | Lean | 上游 | 节省 |",
       "| --- | ---: | ---: | ---: |",
@@ -408,7 +413,7 @@ function profileBenchmark(extension, piVersion, language) {
     ].join("\n");
   }
   return [
-    `Measured against upstream \`${extension.upstreamPackage}@${extension.upstreamVersion}\`:`,
+    `Against upstream \`${extension.upstreamPackage}@${extension.upstreamVersion}\`, by configuration:`,
     "",
     "| Configuration | Lean | Upstream | Saved |",
     "| --- | ---: | ---: | ---: |",
@@ -429,49 +434,168 @@ function aggregateBenchmark(result, language) {
   const totals = result.totals;
   if (language === "zh") {
     return [
-      "| 扩展 | 精简版 | 锁定上游 | 节省 Token | 降幅 |",
+      `${config.extensions.length} 个精简版合计，模型每轮都要读的常驻上下文比锁定的上游版本少 **${format(totals.savedTokens)} tokens（${totals.reductionPercent.toFixed(1)}%）**，对比图见[开头](#我的-pi-精简配置)。`,
+      "",
+      "<details>",
+      "<summary>逐项数字和测量方式</summary>",
+      "",
+      "| 扩展 | 精简版 | 锁定上游 | 少 | 降幅 |",
       "| --- | ---: | ---: | ---: | ---: |",
       ...rows,
       `| **合计** | **${format(totals.leanTokens)}** | **${format(totals.upstreamTokens)}** | **${format(totals.savedTokens)}** | **${totals.reductionPercent.toFixed(1)}%** |`,
       "",
-      `${config.extensions.length} 个精简版合计，常驻的初始上下文比锁定的上游版本少 **${format(totals.savedTokens)} tokens（${totals.reductionPercent.toFixed(1)}%）**。`,
-      "",
-      "<details>",
-      "<summary>测量方式</summary>",
-      "",
-      `* 测试环境：Pi \`${result.piVersion}\`，使用仓库内置自动化工具。`,
-      "* 每个精简版和它的上游版本，都在独立的临时进程里测，工作目录、Home 和 Pi Agent 目录都是空的。",
-      "* 不计内置工具、Skills、上下文文件、会话历史、用户消息、无关扩展、运行时 UI 和 Slash Commands；计入扩展通过 `before_agent_start` 注入的系统提示和消息。",
-      "* Token 按 `ceil(字符数 / 4)` 估算，不是某个模型 tokenizer 的实际计费值。上游版本是各精简包锁定的精确版本，已对照 lockfile 和已安装的包校验。",
+      `- 用 Pi \`${result.piVersion}\` 和仓库里的 \`npm run benchmark\` 测量。`,
+      "- 每个版本在独立的临时进程里测，工作目录、Home 和 Pi Agent 目录都是空的。",
+      "- 不计内置工具、Skills、上下文文件、会话历史、用户消息、其他扩展、运行时 UI 和 Slash Commands；计入 `before_agent_start` 注入的系统提示和消息。",
+      "- Token 按 `ceil(字符数 / 4)` 估算，不是实际计费值。上游版本是各精简包锁定的版本，已对照 lockfile 和已安装的包核对。",
       "",
       "</details>",
     ].join("\n");
   }
   return [
-    "| Extension | Lean | Pinned Upstream | Tokens Saved | Reduction |",
+    `Together, the ${config.extensions.length} Lean extensions cut the always-on context the model reads every turn by **${format(totals.savedTokens)} tokens (${totals.reductionPercent.toFixed(1)}%)** versus their pinned upstream versions; the chart is [at the top](#my-lean-pi-setup).`,
+    "",
+    "<details>",
+    "<summary>Per-extension numbers and methodology</summary>",
+    "",
+    "| Extension | Lean | Pinned upstream | Saved | Reduction |",
     "| --- | ---: | ---: | ---: | ---: |",
     ...rows,
     `| **Total** | **${format(totals.leanTokens)}** | **${format(totals.upstreamTokens)}** | **${format(totals.savedTokens)}** | **${totals.reductionPercent.toFixed(1)}%** |`,
     "",
-    `Across all ${config.extensions.length} Lean extensions, recurring initialization context is reduced by **${format(totals.savedTokens)} tokens (${totals.reductionPercent.toFixed(1)}%)** versus their pinned upstream versions.`,
-    "",
-    "<details>",
-    "<summary>Methodology</summary>",
-    "",
-    `* Test environment: Pi \`${result.piVersion}\` using the repository's automated benchmark tool.`,
-    "* Every Lean and upstream extension is measured in a separate process with an empty temporary working directory, home, and Pi agent directory.",
-    "* Built-in tools, skills, context files, session history, user messages, unrelated extensions, runtime UI, and slash commands are excluded; system-prompt and message additions from `before_agent_start` are included.",
-    "* Tokens are a fixed character-proxy estimate using `ceil(characters / 4)`, not provider tokenizer billing; upstream versions are verified against the manifest, lockfile, and installed package.",
+    `- Measured with Pi \`${result.piVersion}\` and the repository's \`npm run benchmark\`.`,
+    "- Each variant runs in its own temporary process with an empty working directory, home and Pi agent directory.",
+    "- Built-in tools, skills, context files, session history, user messages, other extensions, runtime UI and slash commands are not counted; system-prompt and message additions from `before_agent_start` are.",
+    "- Tokens are estimated as `ceil(characters / 4)`, not billed tokens. Upstream versions are the ones each Lean package pins, checked against the lockfile and the installed package.",
     "",
     "</details>",
   ].join("\n");
 }
 
+const chartText = {
+  en: {
+    file: "chart.svg",
+    fonts: "-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif",
+    caption: (count) => `Always-on context at startup, ${count} extensions`,
+    subline: (saved) => `${saved} fewer tokens per request, same features`,
+    upstream: "Pinned upstream",
+    lean: "Lean",
+    footnote: "Tokens estimated as ceil(chars / 4).",
+    extensionCaption: (upstream) => `Always-on context vs. upstream ${upstream}`,
+    extensionAlt: (upstream, lean, percent) => `Always-on context: ${upstream} tokens upstream, ${lean} Lean, ${percent}% less`,
+  },
+  zh: {
+    file: "chart.zh-CN.svg",
+    fonts: "-apple-system, 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', 'Noto Sans CJK SC', sans-serif",
+    caption: (count) => `启动时的常驻上下文，${count} 个扩展`,
+    subline: (saved) => `每次请求少 ${saved} tokens，功能不变`,
+    upstream: "锁定上游",
+    lean: "精简版",
+    footnote: "Token 按 ceil(字符数 / 4) 估算。",
+    extensionCaption: (upstream) => `常驻上下文，对比上游 ${upstream}`,
+    extensionAlt: (upstream, lean, percent) => `常驻上下文：上游 ${upstream} tokens，精简版 ${lean}，少 ${percent}%`,
+  },
+};
+
+function renderCharts(result) {
+  const files = new Map();
+  for (const text of Object.values(chartText)) {
+    files.set(path.join(setupRoot, "benchmarks", text.file), renderChart(result, text));
+    for (const extension of result.extensions) {
+      files.set(path.join(packagesRoot, extension.directory, EXTENSION_CHART_DIR, text.file), renderExtensionChart(extension, text));
+    }
+  }
+  return files;
+}
+
+// Same look as the setup chart, for one extension's default profile.
+function renderExtensionChart(extension, text) {
+  const profile = defaultProfile(extension);
+  const barX = 142;
+  const maxBar = 548;
+  const width = (tokens) => Math.max(1, Math.round(tokens / Math.max(1, profile.upstream.totalTokens) * maxBar * 10) / 10);
+  const upW = width(profile.upstream.totalTokens);
+  const leanW = width(profile.lean.totalTokens);
+  const height = 220;
+  return [
+    `<svg xmlns="http://www.w3.org/2000/svg" width="800" height="${height}" viewBox="0 0 800 ${height}" font-family="${text.fonts}">`,
+    "  <style>",
+    "    .fg{fill:#1f2328}.mu{fill:#59636e}.up{fill:#d0d7de}.ac{fill:#1a7f37}",
+    "    @media (prefers-color-scheme: dark){.fg{fill:#e6edf3}.mu{fill:#9198a1}.up{fill:#3d444d}.ac{fill:#3fb950}}",
+    "    .num{font-variant-numeric:tabular-nums}",
+    "  </style>",
+    `  <text x="24" y="34" class="mu" font-size="14">${escapeXml(text.extensionCaption(`${extension.upstreamPackage}@${extension.upstreamVersion}`))}</text>`,
+    `  <text x="24" y="86" class="ac" font-size="48" font-weight="700">−${profile.reductionPercent.toFixed(1)}%</text>`,
+    `  <text x="222" y="70" class="fg num" font-size="18" font-weight="600">${format(profile.upstream.totalTokens)} → ${format(profile.lean.totalTokens)} tokens</text>`,
+    `  <text x="222" y="92" class="mu" font-size="14">${escapeXml(text.subline(format(profile.savedTokens)))}</text>`,
+    '  <g font-size="13">',
+    `    <text x="24" y="138" class="mu">${escapeXml(text.upstream)}</text>`,
+    `    <rect x="${barX}" y="124" width="${upW}" height="18" class="up"/><text x="${round1(barX + upW + 8)}" y="138" class="mu num">${format(profile.upstream.totalTokens)}</text>`,
+    `    <text x="24" y="172" class="fg" font-weight="600">${escapeXml(text.lean)}</text>`,
+    `    <rect x="${barX}" y="158" width="${leanW}" height="18" class="ac"/><text x="${round1(barX + leanW + 8)}" y="172" class="fg num" font-weight="600">${format(profile.lean.totalTokens)}</text>`,
+    "  </g>",
+    `  <text x="24" y="${height - 12}" class="mu" font-size="11">${escapeXml(text.footnote)}</text>`,
+    "</svg>",
+    "",
+  ].join("\n");
+}
+
+// One SVG serves GitHub light and dark themes through prefers-color-scheme.
+function renderChart(result, text) {
+  const rows = result.extensions
+    .map((extension) => ({
+      name: extension.directory,
+      profile: extension.profiles.find((item) => item.id === "default") ?? extension.profiles[0],
+    }))
+    .sort((a, b) => b.profile.upstream.totalTokens - a.profile.upstream.totalTokens);
+  const barX = 250;
+  const maxBar = 440;
+  const maxTokens = Math.max(1, ...rows.map((row) => row.profile.upstream.totalTokens));
+  const width = (tokens) => Math.max(1, Math.round(tokens / maxTokens * maxBar * 10) / 10);
+  const totals = result.totals;
+  const height = 150 + rows.length * 50 + 30;
+  const rowSvg = rows.map(({ name, profile }, index) => {
+    const upW = width(profile.upstream.totalTokens);
+    const leanW = width(profile.lean.totalTokens);
+    return [
+      `    <g transform="translate(0,${150 + index * 50})">`,
+      `      <text x="24" y="22" class="fg">${escapeXml(name)}</text>`,
+      `      <rect x="${barX}" y="6" width="${upW}" height="11" class="up"/><text x="${round1(barX + upW + 8)}" y="16" class="mu num">${format(profile.upstream.totalTokens)}</text>`,
+      `      <rect x="${barX}" y="21" width="${leanW}" height="11" class="ac"/><text x="${round1(barX + leanW + 8)}" y="31" class="fg num" font-weight="600">${format(profile.lean.totalTokens)} <tspan class="mu" font-weight="400">−${profile.reductionPercent.toFixed(1)}%</tspan></text>`,
+      "    </g>",
+    ].join("\n");
+  });
+  return [
+    `<svg xmlns="http://www.w3.org/2000/svg" width="800" height="${height}" viewBox="0 0 800 ${height}" font-family="${text.fonts}">`,
+    "  <style>",
+    "    .fg{fill:#1f2328}.mu{fill:#59636e}.up{fill:#d0d7de}.ac{fill:#1a7f37}",
+    "    @media (prefers-color-scheme: dark){.fg{fill:#e6edf3}.mu{fill:#9198a1}.up{fill:#3d444d}.ac{fill:#3fb950}}",
+    "    .num{font-variant-numeric:tabular-nums}",
+    "  </style>",
+    `  <text x="24" y="34" class="mu" font-size="14">${escapeXml(text.caption(rows.length))}</text>`,
+    `  <text x="24" y="86" class="ac" font-size="48" font-weight="700">−${totals.reductionPercent.toFixed(1)}%</text>`,
+    `  <text x="222" y="70" class="fg num" font-size="18" font-weight="600">${format(totals.upstreamTokens)} → ${format(totals.leanTokens)} tokens</text>`,
+    `  <text x="222" y="92" class="mu" font-size="14">${escapeXml(text.subline(format(totals.savedTokens)))}</text>`,
+    `  <rect x="24" y="116" width="10" height="10" class="up"/><text x="40" y="125" class="mu" font-size="12">${escapeXml(text.upstream)}</text>`,
+    `  <rect x="150" y="116" width="10" height="10" class="ac"/><text x="166" y="125" class="mu" font-size="12">${escapeXml(text.lean)}</text>`,
+    '  <g font-size="13">',
+    ...rowSvg,
+    "  </g>",
+    `  <text x="24" y="${height - 12}" class="mu" font-size="11">${escapeXml(text.footnote)}</text>`,
+    "</svg>",
+    "",
+  ].join("\n");
+}
+
+function escapeXml(value) {
+  return String(value).replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;");
+}
+
 function methodLine(piVersion, language) {
   if (language === "zh") {
-    return `测量环境为 Pi ${piVersion} 的独立临时进程、空白工作目录与空白配置。排除内置工具、Skills、上下文文件、会话历史、用户消息、无关扩展、运行时 UI 与 Slash Commands；计入扩展的 \`before_agent_start\` 注入。Token 是按 \`ceil(字符数 / 4)\` 计算的固定字符代理估算，并非模型 tokenizer 实际计费值。`;
+    return `<sub>测量方式：Pi ${piVersion}，每个版本在独立的临时进程里测，工作目录和配置都是空的。不计内置工具、Skills、上下文文件、会话历史、用户消息、其他扩展、运行时 UI 和 Slash Commands；计入 \`before_agent_start\` 注入的内容。Token 按 \`ceil(字符数 / 4)\` 估算，不是实际计费值。</sub>`;
   }
-  return `Measured with Pi ${piVersion} in separate temporary processes with empty working directories and configuration. Built-in tools, skills, context files, session history, user messages, unrelated extensions, runtime UI, and slash commands are excluded; \`before_agent_start\` additions are included. Tokens are a fixed character-proxy estimate using \`ceil(characters / 4)\`, not provider tokenizer billing.`;
+  return `<sub>Method: Pi ${piVersion}, each variant measured in its own temporary process with an empty working directory and configuration. Built-in tools, skills, context files, session history, user messages, other extensions, runtime UI and slash commands are not counted; \`before_agent_start\` additions are. Tokens are estimated as \`ceil(characters / 4)\`, not billed tokens.</sub>`;
 }
 
 function profileDisplayLabel(profile, language) {
@@ -484,9 +608,9 @@ function profileDisplayLabel(profile, language) {
 function breakdown(measurement, language) {
   const parts = measurement.tools.map((tool) => `\`${tool.name}\` (${format(tool.tokens)})`);
   if (measurement.promptDeltaTokens !== 0) {
-    parts.push(`${language === "zh" ? "Prompt 注入" : "prompt additions"} (${format(measurement.promptDeltaTokens)})`);
+    parts.push(`${language === "zh" ? "提示词注入" : "prompt additions"} (${format(measurement.promptDeltaTokens)})`);
   }
-  return parts.length > 0 ? parts.join(" + ") : language === "zh" ? "无常驻注入" : "no recurring injection";
+  return parts.length > 0 ? parts.join(" + ") : language === "zh" ? "无常驻内容" : "nothing always-on";
 }
 
 function replaceManagedBlock(content, id, body, filePath) {
