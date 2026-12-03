@@ -1,25 +1,82 @@
+<div align="center">
+
 # My Lean Pi Setup
+
+**Your Pi, batteries included. Same power, less drain.**
+
+Lean versions of 5 popular Pi extensions, plus an `AGENTS.md` template.<br>
+Same features, same quality, a fraction of the always-on context.
 
 [简体中文](README.zh-CN.md)
 
+<br>
+
+<img src="benchmarks/chart.svg" alt="Always-on context at startup: lean versions versus pinned upstream" width="800">
+
+</div>
+
+## Why
+
 This is the [Pi coding agent](https://github.com/earendil-works/pi) setup I use every day. The goal is simple: send less useless context with every request. Fewer tokens means lower cost, and the model can focus on what matters, so it works smarter. The repo has three parts:
 
-* **Lean versions of 12 extensions**: 7 in `packages/` plus 5 upstream by [`kunkun9527`](https://github.com/kunkun9527/my-lean-pi-setup).
+* **Lean versions of Pi extensions**: 9 in `packages/` plus 5 upstream by [`kunkun9527`](https://github.com/kunkun9527/my-lean-pi-setup) — same features, much shorter tool prompts.
 * **2 companion tools**: for the base prompt and seeing where tokens go.
 * **An `AGENTS.md` template**.
 
 ## Getting started
 
-1. Check your current token usage with [`pi-context-view-lean`](#pi-context-view-lean) so you have a baseline.
-2. Install [`pi-system-prompt-lean`](#pi-system-prompt-lean) plus upstream [`pi-docs-slim`](#pi-docs-slim) to shorten the base prompt.
-3. Install the [lean extensions](#lean-extensions) you need.
+1. Install [`pi-context-view`](#pi-context-view) and check your current token usage so you have a baseline (or [`pi-context-view-lean`](#pi-context-view-lean) for the lean wrapper, same `/context` command):
+
+   ```bash
+   pi install npm:pi-context-view
+   ```
+
+2. Shorten Pi's own base prompt with [`pi-docs-slim`](#pi-docs-slim). This one trims Pi itself, not an extension:
+
+   ```bash
+   pi install npm:@ssk_dev/pi-docs-slim
+   ```
+
+3. Install the [lean extensions](#lean-extensions) you need:
+
+   ```bash
+   pi install npm:@ssk_dev/pi-subagents-lean
+   pi install npm:@ssk_dev/pi-web-access-lean
+   pi install npm:@ssk_dev/rpiv-ask-user-question-lean
+   pi install npm:@ssk_dev/rpiv-todo-lean
+   pi install npm:billion-context-pi-lean    # or pi-blackhole; see Long-context management
+   ```
+
 4. Measure again with `pi-context-view` to see what you saved.
 
 Keep in mind:
 
-* Follow each package's own install instructions in `packages/<name>/README.md`.
-* Install either the original extension or its lean version, not both; loading both registers the same tools/commands twice.
+* Configuration details live in each repo's README; for wrappers in this repo follow each package's own install instructions in `packages/<name>/README.md`.
+* Install either the original extension or its lean version, not both; loading both registers the same tools twice.
 * Don't commit API keys or private endpoints to a public config.
+
+## Companion tools
+
+| Area | Tool | What it does |
+| --- | --- | --- |
+| Usage view | [pi-context-view](#pi-context-view) | Shows how many tokens each part uses |
+| Base prompt | [pi-docs-slim](#pi-docs-slim) | Drops the built-in documentation guidance, ~1,400 chars (~350 tokens) per request |
+
+### pi-context-view
+
+[pi-context-view](https://github.com/dimk90/pi-context-view) shows where your tokens go: base prompt, tools, extensions, and messages. It only measures; it doesn't compress anything.
+
+```bash
+pi install npm:pi-context-view
+```
+
+### pi-docs-slim
+
+[pi-docs-slim](https://github.com/kunkun9527/pi-docs-slim) makes Pi's built-in documentation guidance load only when needed (ask with `/pi`), so the base prompt gets shorter. That guidance is a `<docs>` block of about 1,400 characters (~350 tokens) sent with every request; on Pi-Bolt's bare system prompt, removing it takes 2,561 characters down to 1,153 (−55%). It trims Pi's own prompt rather than an extension's, so it isn't counted in the extension benchmark; see [its README](https://github.com/kunkun9527/pi-docs-slim#how-much-it-saves) for how it was measured. It's my fork of Rob Zolkos's [pi-slim](https://github.com/robzolkos/pi-slim), updated to work on Pi 0.87.1; the original no longer removes the docs there.
+
+```bash
+pi install npm:@ssk_dev/pi-docs-slim
+```
 
 ## Lean extensions
 
@@ -45,26 +102,25 @@ Many great Pi extensions ship long tool descriptions that get sent with every re
 ### Context used at startup
 
 <!-- token-benchmark:aggregate:start -->
-| Extension | Lean | Pinned Upstream | Tokens Saved | Reduction |
+Together, the 5 Lean extensions cut the always-on context the model reads every turn by **19,847 tokens (93.0%)** versus their pinned upstream versions; the chart is [at the top](#my-lean-pi-setup).
+
+<details>
+<summary>Per-extension numbers and methodology</summary>
+
+| Extension | Lean | Pinned upstream | Saved | Reduction |
 | --- | ---: | ---: | ---: | ---: |
 | `pi-plan-mode` | **227** | 480 | 253 | **52.7%** |
 | `pi-deep-research` | **0** | 776 | 776 | **100.0%** |
 | `pi-web-access-lean` | **153** | 2,853 | 2,700 | **94.6%** |
-| `rpiv-ask-user-question-lean` | **220** | 1,258 | 1,038 | **82.5%** |
-| `rpiv-todo-lean` | **268** | 904 | 636 | **70.4%** |
-| `pi-subagents-lean` | **276** | 8,537 | 8,261 | **96.8%** |
-| `billion-context-pi-lean` | **486** | 8,670 | 8,184 | **94.4%** |
-| **Total** | **1,630** | **23,478** | **21,848** | **93.1%** |
+| `rpiv-todo-lean` | **354** | 1,303 | 949 | **72.8%** |
+| `pi-subagents-lean` | **275** | 8,956 | 8,681 | **96.9%** |
+| `billion-context-pi-lean` | **503** | 8,670 | 8,167 | **94.2%** |
+| **Total** | **1,505** | **21,352** | **19,847** | **93.0%** |
 
-Across all 7 Lean extensions, recurring initialization context is reduced by **21,848 tokens (93.1%)** versus their pinned upstream versions.
-
-<details>
-<summary>Methodology</summary>
-
-* Test environment: Pi `1.3.0` using the repository's automated benchmark tool.
-* Every Lean and upstream extension is measured in a separate process with an empty temporary working directory, home, and Pi agent directory.
-* Built-in tools, skills, context files, session history, user messages, unrelated extensions, runtime UI, and slash commands are excluded; system-prompt and message additions from `before_agent_start` are included.
-* Tokens are a fixed character-proxy estimate using `ceil(characters / 4)`, not provider tokenizer billing; upstream versions are verified against the manifest, lockfile, and installed package.
+- Measured with Pi `1.4.0` and the repository's `npm run benchmark`.
+- Each variant runs in its own temporary process with an empty working directory, home and Pi agent directory.
+- Built-in tools, skills, context files, session history, user messages, other extensions, runtime UI and slash commands are not counted; system-prompt and message additions from `before_agent_start` are.
+- Tokens are estimated as `ceil(characters / 4)`, not billed tokens. Upstream versions are the ones each Lean package pins, checked against the lockfile and the installed package.
 
 </details>
 <!-- token-benchmark:aggregate:end -->
@@ -83,13 +139,14 @@ For the reasoning, before/after examples, and what Anthropic says about it, see 
 
 Not every extension is worth wrapping. [`@ravshansbox/pi-prompt-history`](https://github.com/ravshansbox/pi-prompt-history) (shell-style Up/Down + Ctrl+R prompt recall, checked at `0.2.17`) registers zero tools, zero slash commands, and zero prompt injections — its Up/Down/Ctrl+R are keybindings inside a TUI-only editor component, so its recurring model-facing footprint is already **0 tokens**. There is nothing to trim; install upstream directly.
 
+
 ## Long-context management
 
 By default I use **billion-context-pi-lean**; **pi-blackhole** is the alternative. Both manage long context (say, one session running for days and adding up to billions of tokens), but in different ways. **Install only one**: both take over Pi's compaction and will overwrite each other.
 
 The core job of both is to keep context within a set range: even on a 1M-window model, context stays around 200k or less, so the model stays in its smart zone and avoids context rot (the longer the context, the more the model overlooks or misremembers earlier content). billion-context-pi-lean does this out of the box; pi-blackhole's default threshold is looser, so I recommend lowering it (see [below](#pi-blackhole)).
 
-**Why around 200k: quality, and also cost.** Every turn resends the whole context to the model. Even with cheap cache reads, each turn costs more as the context grows. Compacting also has a fixed cost: the cache has to be rewritten, and billion-context-pi-lean also needs a summary written. Compact too often and you keep paying that fixed cost; compact too late and every turn pays for a long tail of old context. In between there is a cheapest point, which you can work out from your model's pricing and how you work. Using Opus 5.5 pricing with pi-blackhole (compaction needs no output tokens, and I ignore the cost of the cheap background model), I estimate that point at about 150k–200k, right inside the smart zone. With billion-context-pi-lean you also need to count the output tokens for the summary (cheap if a cheap summary model writes it), which pushes the cheapest point a bit later, but the method is the same.
+I compact at 150k–200k. Replaying my own sessions at Opus 5.5 prices, the cheapest point is about 95k, but it compacts too often; 150k–200k costs only 10%–21% more with 57%–72% fewer compactions, while running up to 1M costs 175% more. See [the cost math](docs/long-context.md).
 
 | | billion-context-pi-lean | pi-blackhole |
 | --- | --- | --- |
@@ -109,11 +166,11 @@ The core job of both is to keep context within a set range: even on a 1M-window 
 
 [billion-context-pi-lean](https://github.com/kunkun9527/billion-context-pi-lean) turns older conversation into summaries and brings details back when you need them. The model decides when and what to compress, instead of everything getting cut off at a hard limit. Most useful for long sessions and models with small context windows.
 
-By default it nudges the model to compress each time context grows by about 50k, which usually keeps context under 150k with no tuning.
+It nudges the model to compress once enough old, compressible content has piled up (Nudge interval, default 50K). That is not the total context: in my sessions the default compacts at about 150k and the 70K I use at about 185k, so it stays in range with little or no tuning.
 
 **I recommend my fork over the official version.** It is based on [billion-context-pi](https://github.com/ranxianglei/billion-context-pi) v0.1.83 and focuses on runtime stability and spending fewer tokens:
 
-* **Always-on context: 486 tokens**, 94.4% fewer than upstream's default (8,670) and 90.0% fewer than its `lean` prompt pack (4,877). Part of the gap is upstream's sub-agent tools, which the fork removed; see the [benchmark](https://github.com/kunkun9527/billion-context-pi-lean#context-footprint-benchmark).
+* **Always-on context: 503 tokens**, 94.2% fewer than upstream's default (8,670) and 89.7% fewer than its `lean` prompt pack (4,877). Part of the gap is upstream's sub-agent tools, which the fork removed; see the [benchmark](https://github.com/kunkun9527/billion-context-pi-lean#context-footprint-benchmark).
 * **A cheap model can write the summaries.** The main model only picks ranges, and the rules in each compression nudge drop from about 1,460 tokens to about 220.
 * **Upstream bugs fixed**, such as emergency truncation never reaching the request and concurrent state saves failing.
 
@@ -184,25 +241,11 @@ Installing from git requires `"npmCommand": ["npm"]` in `~/.pi/agent/settings.js
 
 </details>
 
-## Companion tools
-
-| Area | Tool | What it does |
-| --- | --- | --- |
-| Base prompt | [pi-system-prompt-lean](#pi-system-prompt-lean) | Drops the `ls`/`grep`/`find` mentions (use together with `pi-docs-slim`) |
-| Base prompt | [pi-docs-slim](#pi-docs-slim) | Drops the built-in documentation guidance |
-| Usage view | [pi-context-view-lean](#pi-context-view-lean) | Shows how many tokens each part uses |
+## More companion tools (lean wrappers in this repo)
 
 ### pi-system-prompt-lean
 
 [pi-system-prompt-lean](./packages/pi-system-prompt-lean) removes the two `ls`/`grep`/`find` mentions from Pi's built-in system prompt, so the model stops reaching for native file tools. It registers no tools — about **11 tokens saved on every request**. It complements [`pi-docs-slim`](#pi-docs-slim) (docs guidance), which covers a different part of the base prompt — always use both together. List it **after** all prompt-contributing extensions. See its [README](./packages/pi-system-prompt-lean/README.md).
-
-### pi-docs-slim
-
-[pi-docs-slim](https://github.com/kunkun9527/pi-docs-slim) makes Pi's built-in documentation guidance load only when needed (ask with `/pi`), so the base prompt gets shorter. It's my fork of Rob Zolkos's [pi-slim](https://github.com/robzolkos/pi-slim), updated to work on Pi 0.87.1; the original no longer removes the docs there.
-
-```bash
-pi install npm:@ssk_dev/pi-docs-slim
-```
 
 ### pi-context-view-lean
 
@@ -212,6 +255,7 @@ pi install npm:@ssk_dev/pi-docs-slim
 
 [pi-permission-system-lean](./packages/pi-permission-system-lean) (lean wrapper of upstream [`@gotgenes/pi-permission-system`](https://github.com/gotgenes/pi-packages/tree/main/packages/pi-permission-system) by Chris Lasher, same `/permission-system` command) enforces file/edit/network permission rules with allow/ask/deny gates, logging, and yolo mode — and hides fully-denied tools from the model every turn, which is where its real token saving happens. Same `/permission-system` command as upstream with a shorter description (10 vs 16 tokens). See its [README](./packages/pi-permission-system-lean/README.md).
 
+
 ## AGENTS.md template
 
 This repo includes the `AGENTS.md` I use, in [English](agents/en/AGENTS.md) and [简体中文](agents/zh-CN/AGENTS.md).
@@ -220,6 +264,18 @@ This repo includes the `AGENTS.md` I use, in [English](agents/en/AGENTS.md) and 
 * **Install the skills first**: the requirement-alignment rule uses the `grilling` skill from [mattpocock/skills](https://github.com/mattpocock/skills). Install with `npx skills@latest add mattpocock/skills`.
 * **Adjust the subagent section**: `Subagents Delegation` is written for a subagent extension and only covers upstream's standard types (`Explore`, `Plan`, `general-purpose`). Change it to fit your workflow, or delete it if you don't use a subagent extension.
 * **Where the rules come from**: trimmed down from [i-have-adhd](https://github.com/ayghri/i-have-adhd) (lead with the result, end with a next step, skip small talk) and [ponytail](https://github.com/DietrichGebert/ponytail) (avoid over-engineering; stop at the first option that's enough).
+
+---
+
+## How it works, and making your own
+
+The trimming comes down to three methods:
+
+1. **Shorter descriptions**: say each thing once; don't repeat types, enums, or lengths the schema already expresses; drop UI notes meant for humans and aggressive MUST-style wording. Let code handle what code can, such as filling in a missing parameter when the guess can't be wrong.
+2. **Merge tools**: combine several tools into one with an `op` parameter, and move rarely used options behind `op: help`.
+3. **Keep the tool list fixed for the session**: tool definitions sit at the front of the request, so adding or removing tools mid-session invalidates the whole prompt cache. That's why `pi-web-access-lean` blocks upstream's `web_enable`.
+
+For the reasoning, before/after examples, and what Anthropic says about it, see the article: [English (dev.to)](https://dev.to/shengkai_su/cut-91-of-your-tool-prompts-a-practical-guide-for-pi-agent-users-and-extension-authors-4jo9) · [中文（知乎）](https://zhuanlan.zhihu.com/p/2087689382069383746). To make a lean version of another extension, hand [these two prompts](docs/make-your-own-lean.md) to your agent: one to build it, one to keep it in sync with upstream.
 
 ## Maintenance and measuring
 
@@ -249,46 +305,19 @@ Per-package commands run inside `packages/<name>`. Adding a package: copy the la
 The benchmark script runs each lean version and its pinned upstream version in their own isolated, temporary Pi process:
 
 ```bash
-npm run benchmark          # measure, show what changed, update the JSON and README numbers
+npm run benchmark          # measure, show what changed, update the JSON, charts, and README numbers
 npm run benchmark:report   # measure and print only; no files change
 npm run benchmark:check    # check that the results and READMEs are up to date
 ```
 
-Results are saved to `benchmarks/results.json`. The script only edits text between the `token-benchmark` markers in the READMEs, and leaves files alone if the numbers haven't changed.
+Results are saved to `benchmarks/results.json`, and the charts are regenerated as `benchmarks/chart.svg` and `benchmarks/chart.zh-CN.svg`. In the READMEs the script only edits text between the `token-benchmark` markers, and it leaves files alone if the numbers haven't changed.
 
 </details>
 
-## Appendix: tools I dropped after measuring
+## Further reading
 
-This README used to recommend RTK and Headroom. When I went through my own Pi session logs and did the math, they saved very little and caused real problems, so I removed them. The numbers come only from my setup (Windows + Git Bash + Pi, a single user). If you want to try them, measure on your own sessions first.
-
-<details>
-<summary><b>RTK + pi-rtk-optimizer</b>: only 9.7% real savings, and silently wrong results</summary>
-
-Scope: 10 days, about 5,800 bash calls, about 2,600 of them rewritten to rtk.
-
-* **Real savings are far below what `rtk gain` reports.** `rtk gain` said 48.6%. I re-ran 1,475 read-only commands both raw and through rtk under the same conditions (including Pi's own 50KB output cap): rtk cut output tokens by only **9.7%**. One reason for the gap: when `head`/`tail` is rewritten to `rtk read`, the savings are counted against the whole file.
-* **Savings come from a handful of commands.** 91.9% of the savings came from 50 broad searches (e.g. into `node_modules`). 62.5% of commands saved nothing, and 16% produced *more* output.
-* **Silently wrong results.** 16 times, plain `grep` found matches while rtk returned nothing or an error (Git Bash path conversion and regex dialect issues). Search results also get truncated and indentation stripped. The model can't tell, and reasons on them as if they were real.
-* **Common flags just fail.** `git stash -q`, `diff -u/-r/-q`, `find -not/-exec`, `du` and others are unsupported, and prefixing `command` doesn't bypass the rewrite.
-* **It distracts the model.** Without its hook installed, rtk adds a "No hook installed — run `rtk init -g`" line to outputs; that happened 1,238 times in 10 days. The model spent several turns investigating and eventually ran `rtk init -g` itself, which changed Claude Code's config instead.
-
-Pi already caps each output at 50KB. For the occasional over-broad search, one line in `AGENTS.md` ("check scope with `rg -l` / `rg -c` before searching large directories") is enough.
-
-</details>
-
-<details>
-<summary><b>Headroom / noheadroom</b>: no savings visible from Pi, about 12 hours of added waiting</summary>
-
-Scope: 30 days, about 37,700 requests.
-
-* **The dashboard savings aren't credible.** Over three days Headroom reported 890M tokens saved, while Pi sent only about 400M prompt tokens in total. The median input it counted was about 360K tokens; Pi's real median request was 65K. The dashboard numbers also include Headroom's own self-check requests.
-* **No savings visible from Pi's side.** Prompt size per turn and cache hit rate (89–94%) on those days looked the same as any other day.
-* **Compression only lasts one turn.** The extension replaces tool output in the current request only and doesn't write it back to the session, so the next turn sends the original again.
-* **It slows requests down.** The extension waits for compression before sending the request. 5,321 compressions averaged 8.2 s each, 1,565 took over 5 s, about 12 hours of waiting in total.
-* I later switched to lossless-only compression. It then fired just 78 times in 10 days (under 1% of turns) and saved less than 0.05% of total input, about the same as not having it.
-
-</details>
+* [Why compact at 150k–200k](docs/long-context.md): Opus 5.5 cost math, a replay of real sessions, and cost versus compaction frequency.
+* [Tools I dropped after measuring](docs/retired-tools.md): why RTK and Headroom are no longer recommended, with measurements.
 
 ## License and credits
 
