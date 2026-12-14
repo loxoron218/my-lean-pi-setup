@@ -1,19 +1,158 @@
 {
   "schemaVersion": 1,
-  "generatedAt": "2026-11-30T20:01:55.496Z",
+  "generatedAt": "2026-12-10T17:55:44.245Z",
   "estimator": "fixed character proxy: ceil(characters / 4)",
   "piVersion": "1.4.0",
   "totals": {
-    "leanTokens": 1505,
-    "upstreamTokens": 21352,
-    "savedTokens": 19847,
-    "reductionPercent": 93
+    "leanTokens": 1229,
+    "upstreamTokens": 13938,
+    "savedTokens": 12709,
+    "reductionPercent": 91.2
   },
   "extensions": [
+    {
+      "id": "plan-mode",
+      "directory": "my-lean-pi-setup/packages/pi-plan-mode-lean",
+      "displayName": "Plan Mode",
+      "group": "lean",
+      "leanPackage": "pi-plan-mode-lean",
+      "leanVersion": "0.59.4-lean.1",
+      "upstreamPackage": "@narumitw/pi-plan-mode",
+      "upstreamVersion": "0.59.4",
+      "profiles": [
+        {
+          "id": "default",
+          "label": "Default",
+          "lean": {
+            "totalTokens": 227,
+            "toolTokens": 227,
+            "promptDeltaTokens": 0,
+            "promptDeltaChars": 0,
+            "eventMessageChars": 0,
+            "activeToolNames": [
+              "plan"
+            ],
+            "tools": [
+              {
+                "name": "plan",
+                "chars": 906,
+                "tokens": 227,
+                "descriptionChars": 234,
+                "schemaChars": 665,
+                "snippetChars": 0,
+                "guidelineChars": 0
+              }
+            ]
+          },
+          "upstream": {
+            "totalTokens": 480,
+            "toolTokens": 480,
+            "promptDeltaTokens": 0,
+            "promptDeltaChars": 0,
+            "eventMessageChars": 0,
+            "activeToolNames": [
+              "plan_mode_question",
+              "plan_mode_complete"
+            ],
+            "tools": [
+              {
+                "name": "plan_mode_question",
+                "chars": 1369,
+                "tokens": 343,
+                "descriptionChars": 280,
+                "schemaChars": 1068,
+                "snippetChars": 0,
+                "guidelineChars": 0
+              },
+              {
+                "name": "plan_mode_complete",
+                "chars": 546,
+                "tokens": 137,
+                "descriptionChars": 310,
+                "schemaChars": 215,
+                "snippetChars": 0,
+                "guidelineChars": 0
+              }
+            ]
+          },
+          "savedTokens": 253,
+          "reductionPercent": 52.7
+        }
+      ]
+    },
+    {
+      "id": "deep-research",
+      "directory": "my-lean-pi-setup/packages/pi-deep-research-lean",
+      "displayName": "Deep Research",
+      "group": "lean",
+      "leanPackage": "pi-deep-research-lean",
+      "leanVersion": "0.4.1",
+      "upstreamPackage": "pi-deep-research",
+      "upstreamVersion": "0.4.1",
+      "profiles": [
+        {
+          "id": "default",
+          "label": "Default",
+          "lean": {
+            "totalTokens": 0,
+            "toolTokens": 0,
+            "promptDeltaTokens": 0,
+            "promptDeltaChars": 0,
+            "eventMessageChars": 0,
+            "activeToolNames": [],
+            "tools": []
+          },
+          "upstream": {
+            "totalTokens": 776,
+            "toolTokens": 776,
+            "promptDeltaTokens": 0,
+            "promptDeltaChars": 0,
+            "eventMessageChars": 0,
+            "activeToolNames": [
+              "web_search",
+              "web_extract",
+              "research_checkpoint"
+            ],
+            "tools": [
+              {
+                "name": "web_search",
+                "chars": 934,
+                "tokens": 234,
+                "descriptionChars": 220,
+                "schemaChars": 701,
+                "snippetChars": 0,
+                "guidelineChars": 0
+              },
+              {
+                "name": "web_extract",
+                "chars": 414,
+                "tokens": 104,
+                "descriptionChars": 265,
+                "schemaChars": 135,
+                "snippetChars": 0,
+                "guidelineChars": 0
+              },
+              {
+                "name": "research_checkpoint",
+                "chars": 1749,
+                "tokens": 438,
+                "descriptionChars": 401,
+                "schemaChars": 1326,
+                "snippetChars": 0,
+                "guidelineChars": 0
+              }
+            ]
+          },
+          "savedTokens": 776,
+          "reductionPercent": 100
+        }
+      ]
+    },
     {
       "id": "web-access",
       "directory": "pi-web-access-lean",
       "displayName": "Web Access",
+      "group": "lean",
       "leanPackage": "@ssk_dev/pi-web-access-lean",
       "leanVersion": "0.48.0",
       "upstreamPackage": "pi-web-access",
@@ -103,6 +242,7 @@
       "id": "ask-user-question",
       "directory": "rpiv-ask-user-question-lean",
       "displayName": "Ask User Question",
+      "group": "lean",
       "leanPackage": "@ssk_dev/rpiv-ask-user-question-lean",
       "leanVersion": "2.16.0",
       "upstreamPackage": "@juicesharp/rpiv-ask-user-question",
@@ -162,6 +302,7 @@
       "id": "todo",
       "directory": "rpiv-todo-lean",
       "displayName": "Todo",
+      "group": "lean",
       "leanPackage": "@ssk_dev/rpiv-todo-lean",
       "leanVersion": "2.16.0",
       "upstreamPackage": "@juicesharp/rpiv-todo",
@@ -221,6 +362,7 @@
       "id": "subagents",
       "directory": "pi-subagents-lean",
       "displayName": "Subagents",
+      "group": "lean",
       "leanPackage": "@ssk_dev/pi-subagents-lean",
       "leanVersion": "0.26.4",
       "upstreamPackage": "@tintinweb/pi-subagents",
@@ -307,11 +449,47 @@
       ]
     },
     {
+      "id": "context-logbook",
+      "directory": "pi-context-logbook",
+      "displayName": "Context Logbook",
+      "group": "context",
+      "leanPackage": "pi-context-logbook",
+      "leanVersion": "0.1.0",
+      "profiles": [
+        {
+          "id": "default",
+          "label": "Default",
+          "lean": {
+            "totalTokens": 234,
+            "toolTokens": 234,
+            "promptDeltaTokens": 0,
+            "promptDeltaChars": 0,
+            "eventMessageChars": 0,
+            "activeToolNames": [
+              "recall"
+            ],
+            "tools": [
+              {
+                "name": "recall",
+                "chars": 935,
+                "tokens": 234,
+                "descriptionChars": 463,
+                "schemaChars": 463,
+                "snippetChars": 0,
+                "guidelineChars": 0
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
       "id": "billion-context",
       "directory": "billion-context-pi-lean",
       "displayName": "Billion Context",
+      "group": "context",
       "leanPackage": "billion-context-pi-lean",
-      "leanVersion": "0.5.1",
+      "leanVersion": "0.5.2",
       "upstreamPackage": "billion-context-pi",
       "upstreamVersion": "0.1.83",
       "profiles": [
