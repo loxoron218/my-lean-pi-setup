@@ -11,7 +11,7 @@ const {
   PI_VERSION,
 } = await jiti.import("../index.ts");
 
-assert.equal(PI_VERSION, "1.5.2");
+assert.equal(PI_VERSION, "1.7.0");
 
 describe("pinned upstream phrases", () => {
   it("suffix is 23 chars (6 tokens)", () => {
@@ -58,7 +58,49 @@ describe("activate", () => {
     assert.equal(event.systemPromptOptions.toolSnippets.bash, "Execute bash commands");
     assert.equal(
       result.systemPrompt,
-      "- bash: Execute bash commands\n- Use bash for file operations",
+      "- bash: Execute bash commands\n- Use bash for file operations\n- read takes files only; list directories with bash (pipe-free: use rg/fd, no * | $)\n- ls before reading guessed paths",
+    );
+  });
+  it("inserts the guardrail right after the file-ops rule, not at the end", async () => {
+    const pi = fakePi();
+    activate(pi);
+    const event = {
+      systemPrompt:
+        "- bash: Execute bash commands (ls, grep, find, etc.)\n- Use bash for file operations like ls, rg, find\n- Be concise in your responses",
+      systemPromptOptions: { toolSnippets: { bash: "Execute bash commands (ls, grep, find, etc.)" } },
+    };
+    const result = await pi.handlers["before_agent_start"](event);
+    assert.equal(
+      result.systemPrompt,
+      "- bash: Execute bash commands\n- Use bash for file operations\n- read takes files only; list directories with bash (pipe-free: use rg/fd, no * | $)\n- ls before reading guessed paths\n- Be concise in your responses",
+    );
+  });
+  it("does not duplicate the guardrail when already present", async () => {
+    const pi = fakePi();
+    activate(pi);
+    const event = {
+      systemPrompt:
+        "- bash: Execute bash commands (ls, grep, find, etc.)\n- Use bash for file operations like ls, rg, find\n- read takes files only; list directories with bash (pipe-free: use rg/fd, no * | $)\n- ls before reading guessed paths",
+      systemPromptOptions: { toolSnippets: { bash: "Execute bash commands (ls, grep, find, etc.)" } },
+    };
+    const result = await pi.handlers["before_agent_start"](event);
+    assert.equal(
+      result.systemPrompt,
+      "- bash: Execute bash commands\n- Use bash for file operations\n- read takes files only; list directories with bash (pipe-free: use rg/fd, no * | $)\n- ls before reading guessed paths",
+    );
+  });
+  it("migrates the legacy guardrail to the pipe-free form", async () => {
+    const pi = fakePi();
+    activate(pi);
+    const event = {
+      systemPrompt:
+        "- bash: Execute bash commands (ls, grep, find, etc.)\n- Use bash for file operations like ls, rg, find\n- read takes files only; list directories with bash",
+      systemPromptOptions: { toolSnippets: { bash: "Execute bash commands (ls, grep, find, etc.)" } },
+    };
+    const result = await pi.handlers["before_agent_start"](event);
+    assert.equal(
+      result.systemPrompt,
+      "- bash: Execute bash commands\n- Use bash for file operations\n- read takes files only; list directories with bash (pipe-free: use rg/fd, no * | $)\n- ls before reading guessed paths",
     );
   });
   it("returns undefined when prompt is already clean", async () => {

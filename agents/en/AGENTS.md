@@ -19,6 +19,7 @@
 - Preserve the existing architecture and write only code the current requirement uses; add hooks, flags, adapters, fallbacks, factories, registries, public APIs, defensive code, new dependencies, and new files only when they have a current use.
 - Implement protocols, parsing, validation, serialization, cryptography, and compatibility logic with mature libraries.
 - Test only user requirements, existing contracts, and high-risk logic. When splitting a task, each step carries only development and unit tests; do security and regression tests together at the end. When a skill defines the test order, follow the skill.
+- `read` takes files only; on `EISDIR` list the directory with bash, on `ENOENT` stop — never pass directories, URLs, or guessed paths as `read` paths.
 
 # Workflow
 - Track tasks of an estimated 5 or more steps with `todo` and clear it when done; do shorter tasks directly.
