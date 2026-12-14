@@ -1,6 +1,6 @@
 # Maintenance
 
-Upstream: [`@dietrichgebert/ponytail`](https://github.com/DietrichGebert/ponytail), pinned to `5.3.2` in `dependencies` (exact pin; the tests enforce the command list, event list, command/skill description sizes, and full-prompt size).
+Upstream: [`@dietrichgebert/ponytail`](https://github.com/DietrichGebert/ponytail), pinned to `5.4.0` in `dependencies` (exact pin; the tests enforce the command list, event list, command/skill description sizes, and full-prompt size).
 
 ## What the facade does
 
@@ -10,8 +10,8 @@ Upstream: [`@dietrichgebert/ponytail`](https://github.com/DietrichGebert/ponytai
 
 ## Trimmed per surface
 
-- Commands: all six (`ponytail`, `ponytail-review`, `ponytail-audit`, `ponytail-gain`, `ponytail-debt`, `ponytail-help`; 186 chars) dropped — lean registers none.
-- Skills: all six skill frontmatter descriptions (1340 chars) dropped — lean ships no `skills` directory, so they never load.
+- Commands: all seven (`ponytail`, `ponytail-review`, `ponytail-audit`, `ponytail-gain`, `ponytail-debt`, `ponytail-help`, `ponytail-task-to-pr`; 216 chars) dropped — lean registers none.
+- Skills: all seven skill frontmatter descriptions (1814 chars) dropped — lean ships no `skills` directory, so they never load.
 - Modes: lite/ultra/off/review dropped — `PONYTAIL_DEFAULT_MODE`, `config.json`, stored `ponytail-mode` session entries, and the `stop ponytail` / `normal mode` chat switch are all ignored; the injected text is always the full build.
 - Prompt text: not trimmed at all (verbatim `getPonytailInstructions("full")`, 2859 chars). Trimming it would change the behavior being kept.
 
@@ -19,7 +19,7 @@ Upstream: [`@dietrichgebert/ponytail`](https://github.com/DietrichGebert/ponytai
 
 - Package root layout: `require.resolve("@dietrichgebert/ponytail")` must land three levels below the root (`.opencode/plugins/ponytail.mjs`). Pi's loader cannot resolve the bare root, so `index.ts` falls back to finding `node_modules/@dietrichgebert/ponytail/package.json` upward from the module. A moved entry or relocated dependency breaks activation loudly.
 - `hooks/ponytail-instructions.js` exporting `getPonytailInstructions(mode)`, and `mode "full"` producing text starting with `PONYTAIL MODE ACTIVE — level: full`.
-- Upstream pi extension surface: six commands, zero `registerTool` calls, zero `setActiveTools` calls, and the eight subscribed events (`input`, `session_start`, `session_tree`, `session_switch`, `session_branch`, `agent_start`, `agent_end`, `before_agent_start`). Any addition/rename/reword fails the tests — decide then whether the new surface stays dropped or needs a lean equivalent.
+- Upstream pi extension surface: seven commands, zero `registerTool` calls, zero `setActiveTools` calls, and the eight subscribed events (`input`, `session_start`, `session_tree`, `session_switch`, `session_branch`, `agent_start`, `agent_end`, `before_agent_start`). Any addition/rename/reword fails the tests — decide then whether the new surface stays dropped or needs a lean equivalent.
 - Typecheck pins `@earendil-works/pi-coding-agent`/`pi-tui` devDeps at `1.3.0` (same as the sibling lean packages).
 
 ## Tracking a new upstream version
