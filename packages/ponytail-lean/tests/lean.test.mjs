@@ -23,7 +23,7 @@ const { getPonytailInstructions } = require(
 	path.join(upstreamRoot, "hooks", "ponytail-instructions.js"),
 );
 
-assert.equal(UPSTREAM_VERSION, "5.3.2");
+assert.equal(UPSTREAM_VERSION, "5.4.0");
 
 const EXPECTED_COMMANDS = [
 	"ponytail",
@@ -32,17 +32,18 @@ const EXPECTED_COMMANDS = [
 	"ponytail-gain",
 	"ponytail-debt",
 	"ponytail-help",
+	"ponytail-task-to-pr",
 ].sort();
 
-// Pinned upstream command descriptions (@dietrichgebert/ponytail@5.3.2). If
+// Pinned upstream command descriptions (@dietrichgebert/ponytail@5.4.0). If
 // upstream rewords one, this fails on purpose: update the lean numbers and
-// MAINTENANCE.md. Total: 63 + 26 + 25 + 24 + 24 + 24 = 186 chars (47 tokens).
-const EXPECTED_UPSTREAM_COMMAND_CHARS = 186;
+// MAINTENANCE.md. Total: 63 + 30 + 26 + 25 + 24 + 24 + 24 = 216 chars (54 tokens).
+const EXPECTED_UPSTREAM_COMMAND_CHARS = 216;
 
-// Pinned upstream skill-frontmatter description chars (all six skills). Lean
+// Pinned upstream skill-frontmatter description chars (all seven skills). Lean
 // ships no skills, so all of it disappears from startup context:
-// 366 + 294 + 173 + 141 + 75 + 291 = 1340 chars (335 tokens).
-const EXPECTED_UPSTREAM_SKILL_DESC_CHARS = 1340;
+// 366 + 294 + 173 + 141 + 75 + 291 + 474 = 1814 chars (454 tokens).
+const EXPECTED_UPSTREAM_SKILL_DESC_CHARS = 1814;
 
 // Pinned full-mode prompt chars. Lean injects this text verbatim every turn,
 // so any upstream rewording must update the README numbers on purpose.
@@ -105,7 +106,7 @@ function activateInto(activate) {
 const asMap = (calls) => Object.fromEntries(calls.events);
 
 describe("upstream surface pin", () => {
-	it("registers exactly the six commands, no more, no fewer", () => {
+	it("registers exactly the seven commands, no more, no fewer", () => {
 		const calls = activateInto(upstreamActivate);
 		assert.deepEqual(
 			calls.commands.map(([name]) => name).sort(),
@@ -130,17 +131,17 @@ describe("upstream surface pin", () => {
 	it("pins the upstream command description chars it trims away", () => {
 		const calls = activateInto(upstreamActivate);
 		const chars = calls.commands.map(([, options]) => options.description.length);
-		assert.deepEqual(chars.sort((a, b) => a - b), [24, 24, 24, 25, 26, 63]);
+		assert.deepEqual(chars.sort((a, b) => a - b), [24, 24, 24, 25, 26, 30, 63]);
 		assert.equal(chars.reduce((sum, n) => sum + n, 0), EXPECTED_UPSTREAM_COMMAND_CHARS);
 		assert.deepEqual(
 			[tokens(EXPECTED_UPSTREAM_COMMAND_CHARS)],
-			[47],
+			[54],
 		);
 	});
 
 	it("pins the upstream skill description chars lean drops", () => {
 		const skillsDir = path.join(upstreamRoot, "skills");
-		const names = ["ponytail", "ponytail-audit", "ponytail-debt", "ponytail-gain", "ponytail-help", "ponytail-review"];
+		const names = ["ponytail", "ponytail-audit", "ponytail-debt", "ponytail-gain", "ponytail-help", "ponytail-review", "ponytail-task-to-pr"];
 		const total = names.map((name) => skillDescriptionChars(path.join(skillsDir, name))).reduce((a, b) => a + b, 0);
 		assert.equal(total, EXPECTED_UPSTREAM_SKILL_DESC_CHARS);
 	});
@@ -253,7 +254,7 @@ describe("stable prompt list", () => {
 			[715],
 		);
 		const removedChars = EXPECTED_UPSTREAM_COMMAND_CHARS + EXPECTED_UPSTREAM_SKILL_DESC_CHARS;
-		assert.equal(removedChars, 1526);
-		assert.deepEqual([tokens(removedChars)], [382]);
+		assert.equal(removedChars, 2030);
+		assert.deepEqual([tokens(removedChars)], [508]);
 	});
 });
