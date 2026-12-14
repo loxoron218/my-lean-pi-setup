@@ -1,7 +1,7 @@
 // ponytail-lean — always-on full-mode facade over @dietrichgebert/ponytail.
 //
-// Upstream 5.3.2 registers six slash commands (/ponytail plus five
-// /ponytail-* aliases), ships six skills, and injects a mode-dependent prompt
+// Upstream 5.4.0 registers seven slash commands (/ponytail plus six
+// /ponytail-* aliases), ships seven skills, and injects a mode-dependent prompt
 // on every turn (lite/full/ultra/off/review selected via env, config file,
 // session entries, and chat input). This wrapper keeps exactly one thing: the
 // default full-mode prompt, verbatim, on every turn. No commands, no tools,
@@ -18,7 +18,7 @@ import { createRequire } from "node:module";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
-export const UPSTREAM_VERSION = "5.3.2";
+export const UPSTREAM_VERSION = "5.4.0";
 
 const require = createRequire(import.meta.url);
 
