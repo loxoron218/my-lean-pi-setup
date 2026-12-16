@@ -42,6 +42,14 @@ pi install npm:pi-dynamic-workflows-lean
 
 启动时不会激活任何工作流工具。用触发器提出工作流请求、运行内置或已保存工作流，或用 `/effort` 发送实质请求后，两个工作流工具会变为可用，并一直保持到会话结束。`/workflows` 提供上游管理界面，`/skill:workflow-authoring` 可显式打开编写指南。
 
+如需为单次命令指定强度，把强度放在 `run` 之后；它不会改变会话的常驻 effort：
+
+```text
+/workflows run ultra <prompt>        # ULTRA（别名：exhaustive）
+/workflows run high <prompt>         # HIGH（别名：thorough）
+/workflows run off <prompt>          # 不附加额外指令（别名：standard）
+```
+
 ## 与 pi-subagents 共存
 
 `pi-subagents` 自带工作流引擎，启动时如果检测到另一个 `workflow` 工具，会为当前会话关闭自己的工作流并打印警告。若要让选择明确并消除警告，在 `~/.pi/agent/subagents.json` 中固定关闭它：

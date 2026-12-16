@@ -42,6 +42,14 @@ Do not load this alongside the upstream `@quintinshaw/pi-dynamic-workflows` pack
 
 Nothing workflow-related is active at startup. Ask for a workflow using a trigger, run a built-in or saved workflow, or use `/effort` with a substantive request; both workflow tools become available and remain available until the session ends. Use `/workflows` for the upstream management UI and `/skill:workflow-authoring` to open the authoring guide explicitly.
 
+For a one-off effort level, put it immediately after `run`; it does not change the session's standing effort:
+
+```text
+/workflows run ultra <prompt>        # ULTRA (alias: exhaustive)
+/workflows run high <prompt>         # HIGH (alias: thorough)
+/workflows run off <prompt>          # no extra directive (alias: standard)
+```
+
 ## Coexisting with pi-subagents
 
 `pi-subagents` includes its own workflow engine and disables it for the session when it detects another `workflow` tool at startup, printing a warning. To make the chosen orchestrator explicit and silence that warning, pin `pi-subagents` off in `~/.pi/agent/subagents.json`:

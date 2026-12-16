@@ -58,6 +58,7 @@ async function setup(t, active = ["read", "bash"]) {
   const activeSets = [];
   let activeTools = [...active];
   let sent = 0;
+  const messages = [];
   const pi = {
     registerTool(tool) {
       tools.push(tool);
@@ -88,8 +89,9 @@ async function setup(t, active = ["read", "bash"]) {
     off() {},
     appendEntry() {},
     events: { emit() {}, on() { return () => {}; } },
-    async sendMessage() {
+    async sendMessage(message, options) {
       sent += 1;
+      messages.push({ message, options });
     },
   };
 
@@ -104,7 +106,7 @@ async function setup(t, active = ["read", "bash"]) {
     await emit("session_shutdown", { reason: "quit" });
   });
 
-  return { root, cwd, ctx, pi, tools, commands, handlers, activeSets, emit, sent: () => sent };
+  return { root, cwd, ctx, pi, tools, commands, handlers, activeSets, emit, sent: () => sent, messages };
 }
 
 async function start(h) {
@@ -248,6 +250,37 @@ describe("semantic arming", () => {
     await h.commands.get("workflows").handler("run summarize the changelog", h.ctx);
     assert.deepEqual(h.pi.getActiveTools(), ["read", "bash", "workflow", "workflow_control"]);
     assert.equal(h.sent(), sentBeforeRun + 1);
+  });
+
+  it("accepts a per-command run effort modifier without changing session effort", async (t) => {
+    const h = await setup(t);
+    await start(h);
+    h.activeSets.length = 0;
+
+    await h.commands.get("workflows").handler("run ultra fix the failing tests", h.ctx);
+    assert.deepEqual(h.pi.getActiveTools(), ["read", "bash", "workflow", "workflow_control"]);
+    const ultra = h.messages.at(-1).message.content;
+    assert.match(ultra, /^fix the failing tests\n/);
+    assert.match(ultra, /Effort: ULTRA/);
+    assert.doesNotMatch(ultra, /Effort: HIGH/);
+
+    await h.commands.get("workflows").handler("run high check the API", h.ctx);
+    const high = h.messages.at(-1).message.content;
+    assert.match(high, /^check the API\n/);
+    assert.match(high, /Effort: HIGH/);
+    assert.doesNotMatch(high, /Effort: ULTRA/);
+
+    await h.commands.get("effort").handler("ultra", h.ctx);
+    await h.commands.get("workflows").handler("run off answer directly", h.ctx);
+    const off = h.messages.at(-1).message.content;
+    assert.match(off, /^answer directly\n/);
+    assert.doesNotMatch(off, /Effort: (HIGH|ULTRA)/);
+
+    await h.commands.get("workflows").handler("run exhaustive alias check", h.ctx);
+    const alias = h.messages.at(-1).message.content;
+    assert.match(alias, /^alias check\n/);
+    assert.match(alias, /Effort: ULTRA/);
+    assert.deepEqual(h.pi.getActiveTools(), ["read", "bash", "workflow", "workflow_control"]);
   });
 
   it("arms both tools when a saved workflow's run event activates workflow_control", async (t) => {
