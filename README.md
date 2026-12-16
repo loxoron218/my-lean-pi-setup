@@ -4,7 +4,7 @@
 
 **Your Pi, batteries included. Same power, less drain.**
 
-Lean versions of 6 popular Pi extensions, long-context management, and an `AGENTS.md` template.<br>
+Lean versions of 7 popular Pi extensions, long-context management, and an `AGENTS.md` template.<br>
 Same features, same quality, a fraction of the always-on context.
 
 [简体中文](README.zh-CN.md)
@@ -19,7 +19,7 @@ Same features, same quality, a fraction of the always-on context.
 
 This is the [Pi coding agent](https://github.com/earendil-works/pi) setup I use every day. The goal is simple: send less useless context with every request. Fewer tokens means lower cost, and the model can focus on what matters, so it works smarter. The repo has four parts:
 
-* **Lean versions of 6 measured extensions**: 4 upstream by [`kunkun9527`](https://github.com/kunkun9527/my-lean-pi-setup) plus `pi-plan-mode-lean` and `pi-deep-research-lean` in `packages/` — same features, much shorter tool prompts.
+* **Lean versions of 7 measured extensions**: 4 upstream by [`kunkun9527`](https://github.com/kunkun9527/my-lean-pi-setup) plus `pi-plan-mode-lean`, `pi-deep-research-lean` and `pi-dynamic-workflows-lean` in `packages/` — same features, much shorter tool prompts.
 * **Long-context management**: [pi-context-logbook](#pi-context-logbook), my own extension, or [billion-context-pi-lean](#billion-context-pi-lean); pick one.
 * **2 companion tools**: for the base prompt and seeing where tokens go.
 * **An `AGENTS.md` template**.
@@ -92,6 +92,7 @@ Many great Pi extensions ship long tool descriptions that get sent with every re
 | --- | --- | --- |
 | [pi-plan-mode-lean](./packages/pi-plan-mode-lean)<br>`pi install npm:pi-plan-mode-lean` | Plan-mode gate: asks 1–3 structured questions, then submits the decision-ready plan | Two tools (`plan_mode_question`, `plan_mode_complete`) merged into one `plan` tool with `op: question \| complete \| help`; upstream engine, `/plan` command, and validation untouched — 227 vs 480 (52.7% saved) |
 | [pi-deep-research-lean](./packages/pi-deep-research-lean)<br>`pi install npm:pi-deep-research-lean` | Deep research: gated web research with sources, full-page reads, and a verdict before reporting | Three tools (`web_search`, `web_extract`, `research_checkpoint`) merged into one `research` tool with `op: search \| extract \| checkpoint \| help`; hidden (`defaultActive: false`) until the session runs `/research`, then revealed for the rest of that session — 0 vs 776 at startup (100.0% saved) |
+| [pi-dynamic-workflows-lean](./packages/pi-dynamic-workflows-lean)<br>`pi install npm:pi-dynamic-workflows-lean` | Dynamic workflows: session-armed orchestration with the upstream engine, commands, renderers, and saved workflows | Upstream's `workflow` and `workflow_control` tools registered dormant (`defaultActive: false`, no deferred exposure; both skills hidden) and armed together only when the user triggers, runs, or resumes a workflow or uses `/effort` on a substantive message — 0 vs 1,924 at startup (100.0% saved) |
 | [pi-workspace-history-lean](./packages/pi-workspace-history-lean)<br>`pi install npm:pi-workspace-history-lean` | Undo/redo/checkpoint/diff/status for the workspace | Five command descriptions shortened; names, handlers, events, and footer status untouched — 53 vs 79 (32.9% saved) |
 | [pi-usage-lean](./packages/pi-usage-lean)<br>`pi install npm:pi-usage-lean` | Shows runtime account usage, toggles Codex Fast mode | Two command descriptions shortened; handlers and statusline untouched — 13 vs 16 (18.8% saved) |
 | [pi-context-view-lean](./packages/pi-context-view-lean)<br>`pi install npm:pi-context-view-lean` | Shows where your tokens go: base prompt, tools, extensions, and messages | One command description shortened; handler and request capture untouched — 14 vs 16 (12.5% saved) |
@@ -109,7 +110,7 @@ billion-context-pi-lean is also a lean version, but it is compared with pi-conte
 ### Context used at startup
 
 <!-- token-benchmark:aggregate:start -->
-Together, the 6 Lean extensions cut the always-on context the model reads every turn by **12,709 tokens (91.2%)** versus their pinned upstream versions; the chart is [at the top](#my-lean-pi-setup).
+Together, the 7 Lean extensions cut the always-on context the model reads every turn by **14,633 tokens (92.3%)** versus their pinned upstream versions; the chart is [at the top](#my-lean-pi-setup).
 
 <details>
 <summary>Per-extension numbers and methodology</summary>
@@ -118,11 +119,12 @@ Together, the 6 Lean extensions cut the always-on context the model reads every 
 | --- | ---: | ---: | ---: | ---: |
 | `pi-plan-mode` | **227** | 480 | 253 | **52.7%** |
 | `pi-deep-research` | **0** | 776 | 776 | **100.0%** |
+| `pi-dynamic-workflows` | **0** | 1,924 | 1,924 | **100.0%** |
 | `pi-web-access-lean` | **153** | 1,165 | 1,012 | **86.9%** |
 | `rpiv-ask-user-question-lean` | **220** | 1,258 | 1,038 | **82.5%** |
 | `rpiv-todo-lean` | **354** | 1,303 | 949 | **72.8%** |
 | `pi-subagents-lean` | **275** | 8,956 | 8,681 | **96.9%** |
-| **Total** | **1,229** | **13,938** | **12,709** | **91.2%** |
+| **Total** | **1,229** | **15,862** | **14,633** | **92.3%** |
 
 - Measured with Pi `1.4.0` and the repository's `npm run benchmark`.
 - Each variant runs in its own temporary process with an empty working directory, home and Pi agent directory.
@@ -138,7 +140,7 @@ The trimming comes down to three methods:
 
 1. **Shorter descriptions**: say each thing once; don't repeat types, enums, or lengths the schema already expresses; drop UI notes meant for humans and aggressive MUST-style wording. Let code handle what code can, such as filling in a missing parameter when the guess can't be wrong.
 2. **Merge tools**: combine several tools into one with an `op` parameter, and move rarely used options behind `op: help`.
-3. **Keep the tool list fixed for the session**: tool definitions sit at the front of the request, so adding or removing tools mid-session invalidates the whole prompt cache. That's why `pi-plan-mode-lean` never registers the upstream tools and never changes the active tool set.
+3. **Keep the tool list fixed for the session**: tool definitions sit at the front of the request, so adding or removing tools mid-session invalidates the whole prompt cache. That's why `pi-plan-mode-lean` never registers the upstream tools and `pi-web-access-lean` blocks upstream's `web_enable`. The deliberate exception is user-requested session gating: `pi-deep-research-lean` and `pi-dynamic-workflows-lean` keep their tools at zero startup cost and activate them together only when the session asks for those workflows.
 
 For the reasoning, before/after examples, and what Anthropic says about it, see the article: [English (dev.to)](https://dev.to/shengkai_su/cut-91-of-your-tool-prompts-a-practical-guide-for-pi-agent-users-and-extension-authors-4jo9) · [中文（知乎）](https://zhuanlan.zhihu.com/p/2087689382069383746). To make a lean version of another extension, hand [these two prompts](docs/make-your-own-lean.md) to your agent: one to build it, one to keep it in sync with upstream.
 
@@ -329,7 +331,7 @@ The trimming comes down to three methods:
 
 1. **Shorter descriptions**: say each thing once; don't repeat types, enums, or lengths the schema already expresses; drop UI notes meant for humans and aggressive MUST-style wording. Let code handle what code can, such as filling in a missing parameter when the guess can't be wrong.
 2. **Merge tools**: combine several tools into one with an `op` parameter, and move rarely used options behind `op: help`.
-3. **Keep the tool list fixed for the session**: tool definitions sit at the front of the request, so adding or removing tools mid-session invalidates the whole prompt cache. That's why `pi-web-access-lean` blocks upstream's `web_enable`.
+3. **Keep the tool list fixed for the session**: tool definitions sit at the front of the request, so adding or removing tools mid-session invalidates the whole prompt cache. That's why `pi-plan-mode-lean` never registers the upstream tools and `pi-web-access-lean` blocks upstream's `web_enable`. The deliberate exception is user-requested session gating: `pi-deep-research-lean` and `pi-dynamic-workflows-lean` keep their tools at zero startup cost and activate them together only when the session asks for those workflows.
 
 For the reasoning, before/after examples, and what Anthropic says about it, see the article: [English (dev.to)](https://dev.to/shengkai_su/cut-91-of-your-tool-prompts-a-practical-guide-for-pi-agent-users-and-extension-authors-4jo9) · [中文（知乎）](https://zhuanlan.zhihu.com/p/2087689382069383746). To make a lean version of another extension, hand [these two prompts](docs/make-your-own-lean.md) to your agent: one to build it, one to keep it in sync with upstream.
 

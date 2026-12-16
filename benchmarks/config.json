@@ -30,6 +30,19 @@
       ]
     },
     {
+      "id": "dynamic-workflows",
+      "directory": "my-lean-pi-setup/packages/pi-dynamic-workflows-lean",
+      "displayName": "Dynamic Workflows",
+      "displayDirectory": "pi-dynamic-workflows",
+      "upstreamPackage": "@quintinshaw/pi-dynamic-workflows",
+      "profiles": [
+        {
+          "id": "default",
+          "label": "Default"
+        }
+      ]
+    },
+    {
       "id": "web-access",
       "directory": "pi-web-access-lean",
       "displayName": "Web Access",

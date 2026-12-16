@@ -15,8 +15,8 @@ const config = JSON.parse(await readFile(path.join(setupRoot, "benchmarks", "con
 const results = JSON.parse(await readFile(path.join(setupRoot, "benchmarks", "results.json"), "utf8"));
 
 test("configuration covers the maintained public Lean wrappers and long-context extensions", async () => {
-  assert.equal(config.extensions.length, 8);
-  assert.equal(config.extensions.filter((extension) => (extension.group ?? "lean") === "lean").length, 6);
+  assert.equal(config.extensions.length, 9);
+  assert.equal(config.extensions.filter((extension) => (extension.group ?? "lean") === "lean").length, 7);
   assert.deepEqual(
     config.extensions.filter((extension) => extension.group === "context").map((extension) => extension.directory),
     ["pi-context-logbook", "billion-context-pi-lean"],
@@ -151,6 +151,6 @@ test("report runs all measurements with isolated worker cwd and environment", as
     timeout: 180_000,
     maxBuffer: 2 * 1024 * 1024,
   });
-  assert.match(stdout, /Measuring 8 extensions in isolated Pi sessions/);
+  assert.match(stdout, /Measuring 9 extensions in isolated Pi sessions/);
   assert.match(stdout, /Report only: no files changed/);
 });

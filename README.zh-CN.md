@@ -4,7 +4,7 @@
 
 **给 Pi 装上电池，能耗更低，干活一样好。**
 
-6 个常用 Pi 扩展的精简版、长上下文管理，外加一份 `AGENTS.md` 规则模板。<br>
+7 个常用 Pi 扩展的精简版、长上下文管理，外加一份 `AGENTS.md` 规则模板。<br>
 功能和效果不变，常驻上下文只剩一小部分。
 
 [English](README.md)
@@ -19,7 +19,7 @@
 
 这是我自己在用的 [Pi coding agent](https://github.com/earendil-works/pi) 配置，目标是让每次请求少带点没用的上下文。这样 token 更少、成本更低，模型也能把注意力放在真正重要的内容上，表现更聪明。仓库里有四样东西：
 
-* **6 个常用扩展的精简版**：上游 [`kunkun9527`](https://github.com/kunkun9527/my-lean-pi-setup) 的 4 个，加上本仓库 `packages/` 里的 `pi-plan-mode-lean` 和 `pi-deep-research-lean`——功能不变，工具说明短得多。
+* **7 个常用扩展的精简版**：上游 [`kunkun9527`](https://github.com/kunkun9527/my-lean-pi-setup) 的 4 个，加上本仓库 `packages/` 里的 `pi-plan-mode-lean`、`pi-deep-research-lean` 和 `pi-dynamic-workflows-lean`——功能不变，工具说明短得多。
 * **长上下文管理**：我自己写的 [pi-context-logbook](#pi-context-logbook)，或 [billion-context-pi-lean](#billion-context-pi-lean)，二选一。
 * **2 个搭配使用的组件**：分别负责基础 Prompt 和用量查看。
 * **一份 `AGENTS.md` 规则模板**。
@@ -89,6 +89,9 @@ pi install npm:@ssk_dev/pi-docs-slim
 
 | 扩展 | 做什么 | 精简了什么 |
 | --- | --- | --- |
+| [pi-plan-mode-lean](./packages/pi-plan-mode-lean)<br>`pi install npm:pi-plan-mode-lean` | 计划模式门：先问 1–3 个结构化问题，再提交可决策的计划 | 两个工具（`plan_mode_question`、`plan_mode_complete`）合并为一个 `plan` 工具，用 `op: question \| complete \| help` 区分操作；上游引擎、`/plan` 命令和校验均未改动 — 227 对比 480（节省 52.7%） |
+| [pi-deep-research-lean](./packages/pi-deep-research-lean)<br>`pi install npm:pi-deep-research-lean` | 深度研究：带来源、整页读取和报告前校验的门控网页研究 | 三个工具（`web_search`、`web_extract`、`research_checkpoint`）合并为一个 `research` 工具，用 `op: search \| extract \| checkpoint \| help` 区分操作；会话运行 `/research` 前隐藏（`defaultActive: false`），之后在整个会话中显示 — 启动时 0 对比 776（节省 100.0%） |
+| [pi-dynamic-workflows-lean](./packages/pi-dynamic-workflows-lean)<br>`pi install npm:pi-dynamic-workflows-lean` | 在会话内按需激活的动态工作流：保留上游引擎、命令、渲染器和已保存工作流 | 上游的 `workflow` 与 `workflow_control` 工具默认休眠注册（`defaultActive: false`，不带 deferred exposure，两个 skill 也隐藏），用户触发、运行/恢复工作流或对实质消息使用 `/effort` 时一起激活 — 启动时 0 对比 1,924（节省 100.0%） |
 | [pi-subagents-lean](https://github.com/kunkun9527/pi-subagents-lean) | 把任务交给子代理，支持后台运行和中途调整方向 | 启动、取结果、调整方向合成一个 `subagent` 工具；代理发现和生命周期管理保留 |
 | [pi-web-access-lean](https://github.com/kunkun9527/pi-web-access-lean) | 搜索网页、核实说法、抓取页面，长结果可分页 | 4 个工具合成一个 `web_access`，高级参数要用时再查帮助 |
 | [rpiv-ask-user-question-lean](https://github.com/kunkun9527/rpiv-ask-user-question-lean) | 需求或决定不明确时，用选择题问用户 | 删掉说明里重复的话；提问界面和选项校验没动 |
@@ -99,7 +102,7 @@ billion-context-pi-lean 也是精简版，但它放在[长上下文管理](#长�
 ### 启动时的上下文占用
 
 <!-- token-benchmark:aggregate:start -->
-6 个精简版合计，模型每轮都要读的常驻上下文比锁定的上游版本少 **12,709 tokens（91.2%）**，对比图见[开头](#我的-pi-精简配置)。
+7 个精简版合计，模型每轮都要读的常驻上下文比锁定的上游版本少 **14,633 tokens（92.3%）**，对比图见[开头](#我的-pi-精简配置)。
 
 <details>
 <summary>逐项数字和测量方式</summary>
@@ -108,11 +111,12 @@ billion-context-pi-lean 也是精简版，但它放在[长上下文管理](#长�
 | --- | ---: | ---: | ---: | ---: |
 | `pi-plan-mode` | **227** | 480 | 253 | **52.7%** |
 | `pi-deep-research` | **0** | 776 | 776 | **100.0%** |
+| `pi-dynamic-workflows` | **0** | 1,924 | 1,924 | **100.0%** |
 | `pi-web-access-lean` | **153** | 1,165 | 1,012 | **86.9%** |
 | `rpiv-ask-user-question-lean` | **220** | 1,258 | 1,038 | **82.5%** |
 | `rpiv-todo-lean` | **354** | 1,303 | 949 | **72.8%** |
 | `pi-subagents-lean` | **275** | 8,956 | 8,681 | **96.9%** |
-| **合计** | **1,229** | **13,938** | **12,709** | **91.2%** |
+| **合计** | **1,229** | **15,862** | **14,633** | **92.3%** |
 
 - 用 Pi `1.4.0` 和仓库里的 `npm run benchmark` 测量。
 - 每个版本在独立的临时进程里测，工作目录、Home 和 Pi Agent 目录都是空的。
@@ -290,7 +294,7 @@ pi install git:github.com/kunkun9527/pi-blackhole
 
 1. **说明写短**：同一件事只说一遍；schema 已经表达的类型、枚举、长度不再用文字重复；去掉只对人有用的界面说明和 MUST 这类狠话。代码能处理的交给代码，比如缺了能确定补全的参数就直接补。
 2. **合并工具**：多个工具合成一个，用 `op` 区分操作，冷门参数放进 `op: help`，要用时再查。
-3. **会话中途不改工具列表**：工具定义在请求最前面，中途增减工具会让之前的 prompt 缓存全部失效。所以 `pi-web-access-lean` 拦掉了上游的 `web_enable`。
+3. **会话中途不改工具列表**：工具定义在请求最前面，中途增减工具会让之前的 prompt 缓存全部失效。所以 `pi-plan-mode-lean` 不注册上游工具，`pi-web-access-lean` 也拦掉了上游的 `web_enable`。例外是用户按需激活：`pi-deep-research-lean` 与 `pi-dynamic-workflows-lean` 启动时常驻为 0，只有会话确实需要时才一起启用工具。
 
 原理、原文对比和 Anthropic 的相关说法，见文章：[中文（知乎）](https://zhuanlan.zhihu.com/p/2087689382069383746) · [English (dev.to)](https://dev.to/shengkai_su/cut-91-of-your-tool-prompts-a-practical-guide-for-pi-agent-users-and-extension-authors-4jo9)。想给别的扩展做 lean 版，可以直接用[这两段提示词](docs/make-your-own-lean.zh-CN.md)交给 agent：一段用来做，一段用来跟进上游更新。
 

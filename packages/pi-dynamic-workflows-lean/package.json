@@ -1,0 +1,51 @@
+{
+  "dependencies": {
+    "@quintinshaw/pi-dynamic-workflows": "3.17.0"
+  },
+  "description": "Session-armed wrapper for pi-dynamic-workflows: zero startup tool or skill context, full upstream behavior after the user starts a workflow.",
+  "devDependencies": {
+    "@earendil-works/pi-coding-agent": "1.3.0",
+    "@earendil-works/pi-tui": "0.80.6",
+    "@sinclair/typebox": "0.34.52",
+    "@types/node": "24.10.1",
+    "jiti": "2.6.1",
+    "typescript": "5.9.3"
+  },
+  "files": [
+    "index.ts",
+    "README.md",
+    "LICENSE",
+    "assets/",
+    "skills/"
+  ],
+  "homepage": "https://github.com/loxoron218/my-lean-pi-setup/tree/main/packages/pi-dynamic-workflows-lean",
+  "license": "MIT",
+  "main": "index.ts",
+  "name": "pi-dynamic-workflows-lean",
+  "peerDependencies": {
+    "@earendil-works/pi-coding-agent": "*",
+    "@earendil-works/pi-tui": "*",
+    "@sinclair/typebox": "*"
+  },
+  "pi": {
+    "extensions": [
+      "./index.ts"
+    ],
+    "skills": [
+      "./skills/workflow-authoring",
+      "./skills/workflow-patterns"
+    ]
+  },
+  "repository": {
+    "directory": "packages/pi-dynamic-workflows-lean",
+    "type": "git",
+    "url": "git+https://github.com/loxoron218/my-lean-pi-setup.git"
+  },
+  "scripts": {
+    "check": "npm run typecheck && npm test",
+    "test": "node --test tests/*.test.mjs",
+    "typecheck": "tsc -p tsconfig.json"
+  },
+  "type": "module",
+  "version": "3.17.0-lean.1"
+}

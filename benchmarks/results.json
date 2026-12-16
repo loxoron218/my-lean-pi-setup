@@ -1,13 +1,13 @@
 {
   "schemaVersion": 1,
-  "generatedAt": "2026-12-10T17:55:44.245Z",
+  "generatedAt": "2026-12-16T19:45:50.475Z",
   "estimator": "fixed character proxy: ceil(characters / 4)",
   "piVersion": "1.4.0",
   "totals": {
     "leanTokens": 1229,
-    "upstreamTokens": 13938,
-    "savedTokens": 12709,
-    "reductionPercent": 91.2
+    "upstreamTokens": 15862,
+    "savedTokens": 14633,
+    "reductionPercent": 92.3
   },
   "extensions": [
     {
@@ -144,6 +144,64 @@
             ]
           },
           "savedTokens": 776,
+          "reductionPercent": 100
+        }
+      ]
+    },
+    {
+      "id": "dynamic-workflows",
+      "directory": "my-lean-pi-setup/packages/pi-dynamic-workflows-lean",
+      "displayName": "Dynamic Workflows",
+      "group": "lean",
+      "leanPackage": "pi-dynamic-workflows-lean",
+      "leanVersion": "3.17.0-lean.1",
+      "upstreamPackage": "@quintinshaw/pi-dynamic-workflows",
+      "upstreamVersion": "3.17.0",
+      "profiles": [
+        {
+          "id": "default",
+          "label": "Default",
+          "lean": {
+            "totalTokens": 0,
+            "toolTokens": 0,
+            "promptDeltaTokens": 0,
+            "promptDeltaChars": 0,
+            "eventMessageChars": 0,
+            "activeToolNames": [],
+            "tools": []
+          },
+          "upstream": {
+            "totalTokens": 1924,
+            "toolTokens": 1924,
+            "promptDeltaTokens": 0,
+            "promptDeltaChars": 0,
+            "eventMessageChars": 0,
+            "activeToolNames": [
+              "workflow",
+              "workflow_control"
+            ],
+            "tools": [
+              {
+                "name": "workflow",
+                "chars": 5814,
+                "tokens": 1454,
+                "descriptionChars": 131,
+                "schemaChars": 4947,
+                "snippetChars": 171,
+                "guidelineChars": 554
+              },
+              {
+                "name": "workflow_control",
+                "chars": 1878,
+                "tokens": 470,
+                "descriptionChars": 110,
+                "schemaChars": 1448,
+                "snippetChars": 83,
+                "guidelineChars": 218
+              }
+            ]
+          },
+          "savedTokens": 1924,
           "reductionPercent": 100
         }
       ]
