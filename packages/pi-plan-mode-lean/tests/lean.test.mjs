@@ -87,6 +87,7 @@ describe("activation", () => {
   it("keeps the call contract in the description", () => {
     const { facade } = activate();
     assert.match(facade.description, /Only while the Plan contract says \/plan mode is active/);
+    assert.match(facade.description, /instead of ending with a plain-text question when the \/plan discussion needs a decision/);
     assert.match(facade.description, /op help/);
   });
 });

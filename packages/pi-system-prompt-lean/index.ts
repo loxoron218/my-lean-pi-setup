@@ -24,6 +24,11 @@ export const FILE_OPS_RULE_CLEAN = "Use bash for file operations";
 // prompt text anyway, so they save no tokens.
 export const READ_USAGE_RULE = "- read takes files only; list directories with bash (pipe-free: use rg/fd, no * | $)";
 export const EXISTENCE_RULE = "- ls before reading guessed paths";
+// Trigger for the structured ask tools, which their lean descriptions no
+// longer argue for: a decision/blocker goes through the tool for the mode,
+// never a plain-text closing question (explore first if the repo answers it).
+export const ASK_RULE =
+  "- if a user decision blocks progress, use ask_user_question (normal mode) or plan op=question (/plan active) — never a plain-text closing question; explore the repo first when it can answer";
 const LEGACY_READ_RULE = "- read takes files only; list directories with bash";
 
 // Pure rewrite, exported for tests. Removes only the two pinned phrases.
@@ -55,6 +60,9 @@ export default function activate(pi: ExtensionAPI): void {
       next = next.replace(FILE_OPS_RULE_CLEAN, `${FILE_OPS_RULE_CLEAN}\n${READ_USAGE_RULE}\n${EXISTENCE_RULE}`);
     } else if (next.includes(READ_USAGE_RULE) && !next.includes(EXISTENCE_RULE)) {
       next = next.replace(READ_USAGE_RULE, `${READ_USAGE_RULE}\n${EXISTENCE_RULE}`);
+    }
+    if (next.includes(EXISTENCE_RULE) && !next.includes(ASK_RULE)) {
+      next = next.replace(EXISTENCE_RULE, `${EXISTENCE_RULE}\n${ASK_RULE}`);
     }
     if (next !== event.systemPrompt) return { systemPrompt: next };
   });

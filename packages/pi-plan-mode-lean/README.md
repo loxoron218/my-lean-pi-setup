@@ -1,7 +1,7 @@
 # @ssk_dev/pi-plan-mode-lean
 
 <!-- token-benchmark:summary:start -->
-> **Token benchmark: Lean 227, upstream `@narumitw/pi-plan-mode@0.59.4` 480 — 52.7% fewer.**
+> **Token benchmark: Lean 254, upstream `@narumitw/pi-plan-mode@0.59.4` 480 — 47.1% fewer.**
 <!-- token-benchmark:summary:end -->
 > More lean extensions in the [my-lean-pi-setup monorepo](https://github.com/loxoron218/my-lean-pi-setup)
 
@@ -16,10 +16,10 @@ With only this extension enabled, its recurring model-facing initialization cont
 
 | Variant | Tool and prompt contribution | Total |
 | --- | --- | ---: |
-| Lean `pi-plan-mode-lean@0.59.4-lean.1` | `plan` (227) | **227** |
+| Lean `pi-plan-mode-lean@0.59.4-lean.1` | `plan` (254) | **254** |
 | Upstream `@narumitw/pi-plan-mode@0.59.4` | `plan_mode_question` (343) + `plan_mode_complete` (137) | **480** |
 
-This saves **253 tokens (52.7%)**.
+This saves **226 tokens (47.1%)**.
 Measured with Pi 1.3.0 in separate temporary processes with empty working directories and configuration. Built-in tools, skills, context files, session history, user messages, unrelated extensions, runtime UI, and slash commands are excluded; `before_agent_start` additions are included. Tokens are a fixed character-proxy estimate using `ceil(characters / 4)`, not provider tokenizer billing.
 <!-- token-benchmark:benchmark:end -->
 

@@ -58,7 +58,7 @@ describe("activate", () => {
     assert.equal(event.systemPromptOptions.toolSnippets.bash, "Execute bash commands");
     assert.equal(
       result.systemPrompt,
-      "- bash: Execute bash commands\n- Use bash for file operations\n- read takes files only; list directories with bash (pipe-free: use rg/fd, no * | $)\n- ls before reading guessed paths",
+      "- bash: Execute bash commands\n- Use bash for file operations\n- read takes files only; list directories with bash (pipe-free: use rg/fd, no * | $)\n- ls before reading guessed paths\n- if a user decision blocks progress, use ask_user_question (normal mode) or plan op=question (/plan active) — never a plain-text closing question; explore the repo first when it can answer",
     );
   });
   it("inserts the guardrail right after the file-ops rule, not at the end", async () => {
@@ -72,7 +72,7 @@ describe("activate", () => {
     const result = await pi.handlers["before_agent_start"](event);
     assert.equal(
       result.systemPrompt,
-      "- bash: Execute bash commands\n- Use bash for file operations\n- read takes files only; list directories with bash (pipe-free: use rg/fd, no * | $)\n- ls before reading guessed paths\n- Be concise in your responses",
+      "- bash: Execute bash commands\n- Use bash for file operations\n- read takes files only; list directories with bash (pipe-free: use rg/fd, no * | $)\n- ls before reading guessed paths\n- if a user decision blocks progress, use ask_user_question (normal mode) or plan op=question (/plan active) — never a plain-text closing question; explore the repo first when it can answer\n- Be concise in your responses",
     );
   });
   it("does not duplicate the guardrail when already present", async () => {
@@ -86,8 +86,18 @@ describe("activate", () => {
     const result = await pi.handlers["before_agent_start"](event);
     assert.equal(
       result.systemPrompt,
-      "- bash: Execute bash commands\n- Use bash for file operations\n- read takes files only; list directories with bash (pipe-free: use rg/fd, no * | $)\n- ls before reading guessed paths",
+      "- bash: Execute bash commands\n- Use bash for file operations\n- read takes files only; list directories with bash (pipe-free: use rg/fd, no * | $)\n- ls before reading guessed paths\n- if a user decision blocks progress, use ask_user_question (normal mode) or plan op=question (/plan active) — never a plain-text closing question; explore the repo first when it can answer",
     );
+  });
+  it("does not duplicate the ask rule when already present", async () => {
+    const pi = fakePi();
+    activate(pi);
+    const event = {
+      systemPrompt:
+        "- Use bash for file operations\n- read takes files only; list directories with bash (pipe-free: use rg/fd, no * | $)\n- ls before reading guessed paths\n- if a user decision blocks progress, use ask_user_question (normal mode) or plan op=question (/plan active) — never a plain-text closing question; explore the repo first when it can answer",
+      systemPromptOptions: { toolSnippets: { bash: "Execute bash commands" } },
+    };
+    assert.equal(await pi.handlers["before_agent_start"](event), undefined);
   });
   it("migrates the legacy guardrail to the pipe-free form", async () => {
     const pi = fakePi();
@@ -100,7 +110,7 @@ describe("activate", () => {
     const result = await pi.handlers["before_agent_start"](event);
     assert.equal(
       result.systemPrompt,
-      "- bash: Execute bash commands\n- Use bash for file operations\n- read takes files only; list directories with bash (pipe-free: use rg/fd, no * | $)\n- ls before reading guessed paths",
+      "- bash: Execute bash commands\n- Use bash for file operations\n- read takes files only; list directories with bash (pipe-free: use rg/fd, no * | $)\n- ls before reading guessed paths\n- if a user decision blocks progress, use ask_user_question (normal mode) or plan op=question (/plan active) — never a plain-text closing question; explore the repo first when it can answer",
     );
   });
   it("returns undefined when prompt is already clean", async () => {

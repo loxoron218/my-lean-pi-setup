@@ -2,7 +2,7 @@
 //
 // Upstream 0.62.0 registers two tools (plan_mode_question, plan_mode_complete) with
 // 480 tokens of always-on description + schema prose. This wrapper registers a
-// single `plan` tool (227 tokens) and routes op question|complete to the upstream
+// single `plan` tool (254 tokens) and routes op question|complete to the upstream
 // tools, whose full behavior (validation, UI, /plan command, handlers) is untouched.
 // Full upstream descriptions and schemas stay local and are only disclosed through
 // op help. Nothing here changes the active tool set at runtime.
@@ -68,7 +68,7 @@ const FACADE_PARAMETERS = {
 };
 
 const FACADE_DESCRIPTION =
-  "Plan-mode router: ask structured questions (op question) or submit the decision-ready plan (op complete). Only while the Plan contract says /plan mode is active. Never for ordinary planning or plan files. Use op help for full schemas.";
+  "Plan-mode router: ask structured questions (op question) or submit the decision-ready plan (op complete). Use op question instead of ending with a plain-text question when the /plan discussion needs a decision. Only while the Plan contract says /plan mode is active. Never for ordinary planning or plan files. Use op help for full schemas.";
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
