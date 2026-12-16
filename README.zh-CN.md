@@ -91,7 +91,7 @@ pi install npm:@ssk_dev/pi-docs-slim
 | --- | --- | --- |
 | [pi-plan-mode-lean](./packages/pi-plan-mode-lean)<br>`pi install npm:pi-plan-mode-lean` | 计划模式门：先问 1–3 个结构化问题，再提交可决策的计划 | 两个工具（`plan_mode_question`、`plan_mode_complete`）合并为一个 `plan` 工具，用 `op: question \| complete \| help` 区分操作；上游引擎、`/plan` 命令和校验均未改动 — 227 对比 480（节省 52.7%） |
 | [pi-deep-research-lean](./packages/pi-deep-research-lean)<br>`pi install npm:pi-deep-research-lean` | 深度研究：带来源、整页读取和报告前校验的门控网页研究 | 三个工具（`web_search`、`web_extract`、`research_checkpoint`）合并为一个 `research` 工具，用 `op: search \| extract \| checkpoint \| help` 区分操作；会话运行 `/research` 前隐藏（`defaultActive: false`），之后在整个会话中显示 — 启动时 0 对比 776（节省 100.0%） |
-| [pi-dynamic-workflows-lean](./packages/pi-dynamic-workflows-lean)<br>`pi install npm:pi-dynamic-workflows-lean` | 在会话内按需激活的动态工作流：保留上游引擎、命令、渲染器和已保存工作流 | 上游的 `workflow` 与 `workflow_control` 工具默认休眠注册（`defaultActive: false`，不带 deferred exposure，两个 skill 也隐藏），用户触发、运行/恢复工作流或对实质消息使用 `/effort` 时一起激活 — 启动时 0 对比 1,924（节省 100.0%） |
+| [pi-dynamic-workflows-lean](./packages/pi-dynamic-workflows-lean)<br>`pi install npm:pi-dynamic-workflows-lean` | 在会话内按需激活的动态工作流：保留上游引擎、命令、渲染器和已保存工作流 | 上游的 `workflow` 与 `workflow_control` 工具默认休眠注册（`defaultActive: false`，deferred exposure 便于 Plan mode 显式勾选；两个 skill 也隐藏），用户触发、运行/恢复工作流或对实质消息使用 `/effort` 时一起激活 — 启动时 0 对比 1,924（节省 100.0%） |
 | [pi-subagents-lean](https://github.com/kunkun9527/pi-subagents-lean) | 把任务交给子代理，支持后台运行和中途调整方向 | 启动、取结果、调整方向合成一个 `subagent` 工具；代理发现和生命周期管理保留 |
 | [pi-web-access-lean](https://github.com/kunkun9527/pi-web-access-lean) | 搜索网页、核实说法、抓取页面，长结果可分页 | 4 个工具合成一个 `web_access`，高级参数要用时再查帮助 |
 | [rpiv-ask-user-question-lean](https://github.com/kunkun9527/rpiv-ask-user-question-lean) | 需求或决定不明确时，用选择题问用户 | 删掉说明里重复的话；提问界面和选项校验没动 |

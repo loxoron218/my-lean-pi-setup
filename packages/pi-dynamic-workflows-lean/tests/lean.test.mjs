@@ -144,7 +144,7 @@ async function beforeAgentStart(h, prompt = "hello") {
 }
 
 describe("registration and scheduling", () => {
-  it("registers both upstream tools as inactive direct tools without touching active tools", async (t) => {
+  it("registers both upstream tools as inactive deferred tools without touching active tools", async (t) => {
     const h = await setup(t);
     assert.deepEqual(
       h.tools.map((tool) => tool.name),
@@ -152,13 +152,30 @@ describe("registration and scheduling", () => {
     );
     for (const tool of h.tools) {
       assert.equal(tool.defaultActive, false);
-      assert.equal("exposure" in tool, false);
+      assert.equal(tool.exposure, "deferred");
       assert.equal(typeof tool.execute, "function");
       assert.equal(typeof tool.description, "string");
       assert.ok(tool.description.length > 0);
       assert.equal(typeof tool.parameters, "object");
     }
     assert.deepEqual(h.activeSets, []);
+  });
+
+  it("blocks dormant workflow calls and allows them once armed", async (t) => {
+    const h = await setup(t);
+    await start(h);
+
+    for (const toolName of ["workflow", "workflow_control"]) {
+      const blocked = await h.emit("tool_call", { toolName, input: {} });
+      assert.equal(blocked.block, true);
+      assert.match(blocked.reason, /dormant until workflows are armed/);
+    }
+    assert.equal(await h.emit("tool_call", { toolName: "read", input: {} }), undefined);
+
+    await input(h, "please use a workflow for this");
+    for (const toolName of ["workflow", "workflow_control"]) {
+      assert.equal(await h.emit("tool_call", { toolName, input: {} }), undefined);
+    }
   });
 
   it("keeps both tools dormant through startup and model request", async (t) => {

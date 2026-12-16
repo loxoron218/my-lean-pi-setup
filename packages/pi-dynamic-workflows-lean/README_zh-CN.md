@@ -25,7 +25,7 @@
 ## 核心特性
 
 * 完整上游引擎：`workflow` 与 `workflow_control` 原样代理自上游（描述、schema、执行、渲染、持久化与控制都不变）；所有上游命令和生命周期钩子保持注册。
-* 默认休眠：两个工具以 `defaultActive: false` 发布且不带 deferred exposure，激活前模型提示词和 `tool_search` 都看不到它们。
+* 默认休眠：两个工具以 `defaultActive: false` 和 `exposure: "deferred"` 发布，激活前既不出现在模型提示词中，也不出现在 codemode 目录中；休眠期间的调用会被拦截。deferred exposure 还让 Plan mode 能通过 `/plan tools` 或 `defaultPlanTools` 显式勾选它们。
 * 按会话激活：配置的工作流关键词（默认 `workflow` / `workflows`）、`/workflows run`、内置或已保存工作流命令、显式恢复，以及带实质内容的 `/effort` 消息会同时激活两个工具；单纯的管理与设置命令保持休眠。
 * 激活后保持到会话结束：激活后两个工具会跨过 `turn_end` 和上游的一次性关键词清理持续可用，并保留无关的 active 工具。新会话、`/new`、`/reload` 或关闭时恢复休眠。
 * 按需读取隐藏 skill：`workflow-authoring` 与 `workflow-patterns` 带 `disable-model-invocation: true`；激活期间通过一段简短系统提示词指针给出已安装的 `SKILL.md` 路径。显式 `/skill:workflow-authoring` 与 `/skill:workflow-patterns` 仍可使用。
@@ -41,6 +41,8 @@ pi install npm:pi-dynamic-workflows-lean
 ## 用法
 
 启动时不会激活任何工作流工具。用触发器提出工作流请求、运行内置或已保存工作流，或用 `/effort` 发送实质请求后，两个工作流工具会变为可用，并一直保持到会话结束。`/workflows` 提供上游管理界面，`/skill:workflow-authoring` 可显式打开编写指南。
+
+在 Plan mode 中，请通过 `/plan tools` 或 `defaultPlanTools` 加入 `workflow` 与 `workflow_control`，然后重新开始 Plan mode 以捕获策略。Plan mode 的门控仍然生效：没有显式勾选时，工作流调用仍会被 Plan mode 拦截。
 
 如需为单次命令指定强度，把强度放在 `run` 之后；它不会改变会话的常驻 effort：
 

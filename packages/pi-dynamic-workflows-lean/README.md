@@ -25,7 +25,7 @@ With only this extension enabled, what the model reads on every turn:
 ## Core Features
 
 * Complete upstream engine: `workflow` and `workflow_control` are proxied from upstream unchanged (same descriptions, schemas, execution, renderers, persistence, and controls); all upstream commands and lifecycle hooks stay registered.
-* Dormant by default: both tools are published with `defaultActive: false` and without deferred exposure, so neither the model prompt nor `tool_search` can see them before activation.
+* Dormant by default: both tools are published with `defaultActive: false` and `exposure: "deferred"`, so they stay out of the model prompt and codemode catalog until activation; dormant calls are blocked. Deferred exposure also lets Plan mode list them for explicit opt-in through `/plan tools` or `defaultPlanTools`.
 * Session arming: the configured workflow keyword (default `workflow` / `workflows`), `/workflows run`, built-in or saved workflow commands, an explicit resume, or `/effort` on a substantive message activates both tools. Management and settings commands alone stay dormant.
 * Armed for the rest of the session: after arming, both tools stay active through `turn_end` and upstream's one-turn keyword cleanup, while preserving unrelated active tools. A new session, `/new`, `/reload`, or shutdown resets to dormant.
 * Hidden skills on demand: `workflow-authoring` and `workflow-patterns` ship with `disable-model-invocation: true`; while armed, a compact system-prompt pointer gives their installed `SKILL.md` paths. Explicit `/skill:workflow-authoring` and `/skill:workflow-patterns` invocation still works.
@@ -41,6 +41,8 @@ Do not load this alongside the upstream `@quintinshaw/pi-dynamic-workflows` pack
 ## Usage
 
 Nothing workflow-related is active at startup. Ask for a workflow using a trigger, run a built-in or saved workflow, or use `/effort` with a substantive request; both workflow tools become available and remain available until the session ends. Use `/workflows` for the upstream management UI and `/skill:workflow-authoring` to open the authoring guide explicitly.
+
+In Plan mode, add `workflow` and `workflow_control` to `/plan tools` or `defaultPlanTools`, then start Plan mode again so the policy is captured. The Plan-mode gate still applies: without that explicit opt-in, workflow calls remain blocked by Plan mode.
 
 For a one-off effort level, put it immediately after `run`; it does not change the session's standing effort:
 

@@ -2,10 +2,12 @@
 //
 // Upstream registers two deferred tools at startup and force-activates them when
 // no active tool_search can discover them. This wrapper publishes the same tool
-// definitions as inactive direct tools, suppresses startup activation, and arms
-// both tools for the rest of the session when upstream requests either one (the
-// user's keyword, /effort, command, built-in, saved workflow, or resume action).
-// Everything else stays upstream-owned through an ExtensionAPI proxy.
+// definitions as inactive deferred tools, suppresses startup activation, gates
+// dormant calls, and arms both tools for the rest of the session when upstream
+// requests either one (the user's keyword, /effort, command, built-in, saved
+// workflow, or resume action). Deferred exposure keeps them selectable in Plan
+// mode while inactive without adding startup prompt context. Everything else
+// stays upstream-owned through an ExtensionAPI proxy.
 import { dirname, join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import type { ExtensionAPI, ToolDefinition } from "@earendil-works/pi-coding-agent";
@@ -151,6 +153,14 @@ async function activate(pi: ExtensionAPI): Promise<void> {
   // freshly reset gate, while upstream lifecycle callbacks run suppressed.
   pi.on("session_start", resetSession);
   pi.on("session_shutdown", resetSession);
+  pi.on("tool_call", (event: any) => {
+    if (!armed && WORKFLOW_TOOLS.has(event?.toolName)) {
+      return {
+        block: true,
+        reason: `${event.toolName} is dormant until workflows are armed by an explicit workflow trigger, command, or substantive /effort request.`,
+      };
+    }
+  });
   pi.on("before_agent_start", (event) => {
     reconcile();
     const sections = event.systemPromptOptions?.sections;
@@ -173,7 +183,7 @@ async function activate(pi: ExtensionAPI): Promise<void> {
           if (tools.has(tool.name)) throw new Error(`workflow wrapper: duplicate tool ${tool.name}`);
           tools.set(tool.name, tool);
           const { exposure: _exposure, ...definition } = tool;
-          target.registerTool({ ...definition, defaultActive: false });
+          target.registerTool({ ...definition, defaultActive: false, exposure: "deferred" });
         };
       }
       if (prop === "getActiveTools") return getHostActiveTools;
