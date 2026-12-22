@@ -11,15 +11,16 @@ const { default: upstreamActivate } = await jiti.import(
   "../node_modules/@gotgenes/pi-permission-system/src/index.ts",
 );
 
-// Pinned upstream command descriptions (@gotgenes/pi-permission-system@46.0.0).
+// Pinned upstream command descriptions (@gotgenes/pi-permission-system@54.1.0).
 // If upstream rewords them, this fails on purpose: update the trim mapping and
-// MAINTENANCE.md. 45.0.0 replaced yolo mode with session auto-approve and added
-// the /permission-system:auto-approve command.
+// MAINTENANCE.md. 54.1.0 added the /permission-system:unrestricted command.
 const EXPECTED_UPSTREAM_DESCRIPTIONS = {
   "permission-system":
     "Configure pi-permission-system logging, the permission dialog, and this session's auto-approve",
   "permission-system:auto-approve":
     "Auto-approve asks every authorizer link defers, for this session only",
+  "permission-system:unrestricted":
+    "Allow every tool call, denies included, while still logging each one",
 };
 
 const tokens = (chars) => Math.ceil(chars / 4);
@@ -86,7 +87,11 @@ describe("command surface", () => {
     );
     assert.deepEqual(
       lean.commands.map(([name]) => name).sort(),
-      ["permission-system", "permission-system:auto-approve"],
+      [
+        "permission-system",
+        "permission-system:auto-approve",
+        "permission-system:unrestricted",
+      ],
     );
   });
 
@@ -100,7 +105,7 @@ describe("command surface", () => {
     );
   });
 
-  it("swaps in shorter lean descriptions (163 chars/41 tok -> 94 chars/24 tok)", () => {
+  it("swaps in shorter lean descriptions (231 chars/58 tok -> 147 chars/37 tok)", () => {
     const lean = activateInto(leanActivate);
     assert.deepEqual(
       Object.fromEntries(
@@ -111,10 +116,10 @@ describe("command surface", () => {
     const chars = (map) => Object.values(map).join("").length;
     const upstreamChars = chars(EXPECTED_UPSTREAM_DESCRIPTIONS);
     const leanChars = chars(LEAN_DESCRIPTIONS);
-    assert.equal(upstreamChars, 163);
-    assert.equal(leanChars, 94);
+    assert.equal(upstreamChars, 231);
+    assert.equal(leanChars, 147);
     assert.ok(leanChars < upstreamChars);
-    assert.deepEqual([tokens(upstreamChars), tokens(leanChars)], [41, 24]);
+    assert.deepEqual([tokens(upstreamChars), tokens(leanChars)], [58, 37]);
   });
 
   it("keeps the upstream handler code untouched", () => {
