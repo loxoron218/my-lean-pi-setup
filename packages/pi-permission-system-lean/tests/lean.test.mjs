@@ -11,15 +11,19 @@ const { default: upstreamActivate } = await jiti.import(
   "../node_modules/@gotgenes/pi-permission-system/src/index.ts",
 );
 
-// Pinned upstream command descriptions (@gotgenes/pi-permission-system@46.0.0).
+// Pinned upstream command descriptions (@gotgenes/pi-permission-system@57.0.0).
 // If upstream rewords them, this fails on purpose: update the trim mapping and
-// MAINTENANCE.md. 45.0.0 replaced yolo mode with session auto-approve and added
-// the /permission-system:auto-approve command.
+// MAINTENANCE.md. 56.0.0 moved settings to /permission-system:settings and
+// added /permission-system:rules.
 const EXPECTED_UPSTREAM_DESCRIPTIONS = {
-  "permission-system":
-    "Configure pi-permission-system logging, the permission dialog, and this session's auto-approve",
+  "permission-system:settings":
+    "[show|path|reset|help] — configure logging, the permission dialog, and this session's auto-approve",
   "permission-system:auto-approve":
-    "Auto-approve asks every authorizer link defers, for this session only",
+    "on|off [own|forwarded|agent <name>] | status | help — auto-approve asks every authorizer link defers, for this session only",
+  "permission-system:rules":
+    "[search] — every rule in effect for this session, in evaluation order, filtered as you type",
+  "permission-system:unrestricted":
+    "Allow every tool call, denies included, while still logging each one",
 };
 
 const tokens = (chars) => Math.ceil(chars / 4);
@@ -86,7 +90,12 @@ describe("command surface", () => {
     );
     assert.deepEqual(
       lean.commands.map(([name]) => name).sort(),
-      ["permission-system", "permission-system:auto-approve"],
+      [
+        "permission-system:auto-approve",
+        "permission-system:rules",
+        "permission-system:settings",
+        "permission-system:unrestricted",
+      ],
     );
   });
 
@@ -100,7 +109,7 @@ describe("command surface", () => {
     );
   });
 
-  it("swaps in shorter lean descriptions (163 chars/41 tok -> 94 chars/24 tok)", () => {
+  it("swaps in shorter lean descriptions (380 chars/95 tok -> 189 chars/48 tok)", () => {
     const lean = activateInto(leanActivate);
     assert.deepEqual(
       Object.fromEntries(
@@ -111,10 +120,10 @@ describe("command surface", () => {
     const chars = (map) => Object.values(map).join("").length;
     const upstreamChars = chars(EXPECTED_UPSTREAM_DESCRIPTIONS);
     const leanChars = chars(LEAN_DESCRIPTIONS);
-    assert.equal(upstreamChars, 163);
-    assert.equal(leanChars, 94);
+    assert.equal(upstreamChars, 380);
+    assert.equal(leanChars, 189);
     assert.ok(leanChars < upstreamChars);
-    assert.deepEqual([tokens(upstreamChars), tokens(leanChars)], [41, 24]);
+    assert.deepEqual([tokens(upstreamChars), tokens(leanChars)], [95, 48]);
   });
 
   it("keeps the upstream handler code untouched", () => {
@@ -174,32 +183,32 @@ describe("command surface", () => {
 });
 
 describe("upstream delegation", () => {
-  it("lean /permission-system runs the real upstream arg validation", async () => {
+  it("lean /permission-system:settings runs the real upstream arg validation", async () => {
     const lean = asMap(activateInto(leanActivate));
     const notices = [];
     const ctx = { ui: { notify: (message) => notices.push(String(message)) } };
     // An unknown argument never reaches the modal: upstream answers with its
     // usage text. This exact string only comes from upstream code.
-    await lean["permission-system"].handler("bogus", ctx);
+    await lean["permission-system:settings"].handler("bogus", ctx);
     assert.match(
       notices.join("\n"),
-      /Usage: \/permission-system \[show\|path\|reset\|help\]/,
+      /Usage: \/permission-system:settings \[show\|path\|reset\|help\]/,
     );
   });
 
-  it("lean /permission-system runs the real upstream no-TUI guard", async () => {
+  it("lean /permission-system:settings runs the real upstream no-TUI guard", async () => {
     const lean = asMap(activateInto(leanActivate));
     const notices = [];
     // No args and no TUI: upstream refuses before opening the modal.
     // Either the notify text or the lack of a throw proves the handler is
     // the original code (a lean reimplementation would not reproduce this).
-    await lean["permission-system"].handler("", {
+    await lean["permission-system:settings"].handler("", {
       hasUI: false,
       ui: { notify: (message) => notices.push(String(message)) },
     });
     assert.match(
       notices.join("\n"),
-      /\/permission-system requires interactive TUI mode/,
+      /\/permission-system:settings requires interactive TUI mode/,
     );
   });
 });
