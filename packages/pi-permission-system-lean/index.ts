@@ -1,8 +1,8 @@
 // pi-permission-system-lean — description-only facade over @gotgenes/pi-permission-system.
 //
-// Upstream 46.0.0 registers two slash commands and zero tools, so there are no
-// tool schemas to trim. The whole saving is in the command descriptions:
-// 163 chars upstream vs 94 here. The command names, handlers, event
+// Upstream 54.1.0 registers three slash commands and zero tools, so there are
+// no tool schemas to trim. The whole saving is in the command descriptions:
+// 231 chars upstream vs 147 here. The command names, handlers, event
 // subscriptions, and the entire permission-enforcement engine (per-turn tool
 // hiding, allow/ask/deny gates, subagent forwarding, service publication) run
 // the original upstream code untouched.
@@ -31,17 +31,18 @@ const { default: upstreamActivate } = (await import(
   pathToFileURL(resolveUpstreamEntry(path.dirname(fileURLToPath(import.meta.url)))).href
 )) as unknown as { default: UpstreamActivate };
 
-const UPSTREAM_VERSION = "46.0.0";
+const UPSTREAM_VERSION = "54.1.0";
 
 type RegisterCommandOptions = Parameters<ExtensionAPI["registerCommand"]>[1];
 
 // Trimmed per the lean rules: say each thing once. Keeps the nouns that say
 // what each command configures (permission-system logging, dialog,
-// auto-approve; deferred asks, session scope); drops the verb, the
-// package-name prefix, and the authorizer-chain jargon.
+// auto-approve; deferred asks, session scope; unrestricted logging); drops the
+// verb, the package-name prefix, and the authorizer-chain jargon.
 export const LEAN_DESCRIPTIONS: Record<string, string> = {
   "permission-system": "Permission-system logging, dialog, and auto-approve",
   "permission-system:auto-approve": "Auto-approve deferred asks for this session",
+  "permission-system:unrestricted": "Allow every tool call, including denies, with logging",
 };
 
 function capturePi(pi: ExtensionAPI): ExtensionAPI {
