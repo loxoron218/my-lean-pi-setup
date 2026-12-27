@@ -55,12 +55,13 @@ jobs:
           : > /tmp/upstream-checks.txt
           for dir in $(node -p "JSON.parse(require('fs').readFileSync('/tmp/upstream.json','utf8')).filter((r) => r.outdated).map((r) => r.directory).join('\n')"); do
             # Fetches the new upstream code, refreshes package-lock.json, then validates.
-            npm install --prefix "packages/$dir"
-            if npm run check --prefix "packages/$dir"; then
+            # An install failure (e.g. upstream raised a peer requirement beyond our
+            # devDependency pin) is a manual adapter sync, not a workflow crash.
+            if npm install --prefix "packages/$dir" && npm run check --prefix "packages/$dir"; then
               echo "$dir: PASS" >> /tmp/upstream-checks.txt
             else
               # Expected when upstream changed its surface: tests pin it on purpose.
-              echo "$dir: FAIL (adapter needs manual sync, see MAINTENANCE.md)" >> /tmp/upstream-checks.txt
+              echo "$dir: FAIL (adapter/devDependencies need manual sync, see MAINTENANCE.md)" >> /tmp/upstream-checks.txt
             fi
           done
           cat /tmp/upstream-checks.txt
