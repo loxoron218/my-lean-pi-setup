@@ -29,6 +29,7 @@ Measured with Pi 1.3.0 in separate temporary processes with empty working direct
 * One tool instead of two: `op: question` asks 1–3 structured questions, `op: complete` submits the decision-ready plan alone as the final action. The `op` is inferred from the payload when unambiguous.
 * Full schemas on demand: `op: help` returns both complete upstream descriptions and parameter schemas.
 * Stable tool list: Upstream tools are never registered and the active tool set is never changed, so prompt caching stays intact.
+* Isolated questionnaire editor: Plan-mode questions use Pi's built-in editor instead of a main-prompt editor extension, and questionnaire failures are returned as tool errors rather than reported as user cancellation.
 
 ## Installation
 

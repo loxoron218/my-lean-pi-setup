@@ -3,8 +3,12 @@ import { describe, it } from "node:test";
 import { createJiti } from "jiti";
 
 const jiti = createJiti(import.meta.url);
-const { default: activateExtension, withHelperToolsActive, translatePlanToolCallEvent } =
-  await jiti.import("../index.ts");
+const {
+  default: activateExtension,
+  executePlan,
+  withHelperToolsActive,
+  translatePlanToolCallEvent,
+} = await jiti.import("../index.ts");
 
 const QUESTION_TOOL = "plan_mode_question";
 const COMPLETE_TOOL = "plan_mode_complete";
@@ -150,6 +154,95 @@ describe("execute", () => {
     assert.match(text, /Stable identifier for mapping answers/);
     assert.match(text, /Omit in managed-draft workflows/);
     assert.match(text, /"maxItems":3/);
+  });
+});
+
+describe("question isolation", () => {
+  function questionContext() {
+    const notifications = [];
+    let editorFactoryReads = 0;
+    const ui = {
+      marker: "original-ui",
+      getEditorComponent() {
+        editorFactoryReads += 1;
+        return () => ({ customEditor: true });
+      },
+      notify(message, level) {
+        notifications.push({ message, level, receiver: this });
+      },
+      select() {
+        return this.marker;
+      },
+    };
+    const ctx = {
+      hasUI: true,
+      ui,
+      cwd: "/work",
+      sessionManager: { id: "session" },
+      readCwd() {
+        return this.cwd;
+      },
+    };
+    return { ctx, ui, notifications, editorFactoryReads: () => editorFactoryReads };
+  }
+
+  function runQuestion(toolExecute, ctx) {
+    return executePlan(
+      new Map([[QUESTION_TOOL, { name: QUESTION_TOOL, execute: toolExecute }]]),
+      "call-1",
+      { op: "question", questions: validQuestions },
+      undefined,
+      undefined,
+      ctx,
+    );
+  }
+
+  it("hides the host editor while preserving other context and answer pass-through", async () => {
+    const { ctx, ui, notifications, editorFactoryReads } = questionContext();
+    const answer = { content: [{ type: "text", text: "answered" }], details: { cancelled: false, answers: [] } };
+    const result = await runQuestion(async (_id, _params, _signal, _update, toolCtx) => {
+      assert.equal(toolCtx.ui.getEditorComponent(), undefined);
+      assert.equal(toolCtx.ui.select(), "original-ui");
+      assert.equal(toolCtx.readCwd(), "/work");
+      assert.equal(toolCtx.sessionManager.id, "session");
+      toolCtx.ui.notify("Saved", "info");
+      toolCtx.ui.notify("Questionnaire failed: unrelated warning", "warning");
+      return answer;
+    }, ctx);
+
+    assert.equal(result, answer);
+    assert.equal(editorFactoryReads(), 0);
+    assert.deepEqual(notifications.map(({ message, level }) => [message, level]), [
+      ["Saved", "info"],
+      ["Questionnaire failed: unrelated warning", "warning"],
+    ]);
+    assert.ok(notifications.every(({ receiver }) => receiver === ui));
+  });
+
+  it("turns a captured questionnaire error into a tool failure", async () => {
+    const { ctx, notifications } = questionContext();
+    await assert.rejects(
+      runQuestion(async (_id, _params, _signal, _update, toolCtx) => {
+        toolCtx.ui.notify("Questionnaire failed: custom editor threw", "error");
+        return { content: [], details: { cancelled: true, reason: "cancelled" } };
+      }, ctx),
+      /Plan-mode questionnaire failed: custom editor threw/,
+    );
+    assert.deepEqual(notifications, []);
+  });
+
+  it("keeps ordinary user cancellation and unrelated errors unchanged", async () => {
+    const { ctx, notifications } = questionContext();
+    const cancelled = { content: [], details: { cancelled: true, reason: "cancelled" } };
+    assert.equal(
+      await runQuestion(async (_id, _params, _signal, _update, toolCtx) => {
+        toolCtx.ui.notify("Custom interaction failed: unrelated", "error");
+        return cancelled;
+      }, ctx),
+      cancelled,
+    );
+    assert.equal(notifications.length, 1);
+    assert.equal(notifications[0].message, "Custom interaction failed: unrelated");
   });
 });
 

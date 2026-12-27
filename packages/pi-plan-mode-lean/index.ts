@@ -17,6 +17,7 @@ import planModeActivate from "@narumitw/pi-plan-mode/dist/index.ts";
 const UPSTREAM_VERSION = "0.62.0";
 const QUESTION_TOOL = "plan_mode_question";
 const COMPLETE_TOOL = "plan_mode_complete";
+const QUESTIONNAIRE_ERROR_PREFIX = "Questionnaire failed: ";
 
 const OPS = ["question", "complete", "help"] as const;
 type Op = (typeof OPS)[number];
@@ -142,6 +143,56 @@ function capturePi(pi: ExtensionAPI, tools: Map<string, AnyTool>): ExtensionAPI 
   });
 }
 
+function bindMember(target: object, prop: PropertyKey): unknown {
+  const value = Reflect.get(target, prop, target);
+  return typeof value === "function" ? value.bind(target) : value;
+}
+
+// The questionnaire provides its own editor. Reusing a main-prompt editor
+// factory there lets extensions with stateful editors break modal input.
+function isolateQuestionContext(ctx: ExtensionToolContext): {
+  ctx: ExtensionToolContext;
+  error: () => string | undefined;
+} {
+  const ui = (ctx as { ui?: unknown }).ui;
+  if (typeof ui !== "object" || ui === null) return { ctx, error: () => undefined };
+  let questionnaireError: string | undefined;
+  const isolatedUi = new Proxy(ui, {
+    get(target, prop) {
+      if (prop === "getEditorComponent") return () => undefined;
+      if (prop === "notify") {
+        return (...args: unknown[]) => {
+          const [message, level] = args;
+          if (
+            level === "error" &&
+            typeof message === "string" &&
+            message.startsWith(QUESTIONNAIRE_ERROR_PREFIX)
+          ) {
+            questionnaireError = message.slice(QUESTIONNAIRE_ERROR_PREFIX.length);
+            return;
+          }
+          const notify = Reflect.get(target, "notify", target);
+          return typeof notify === "function" ? Reflect.apply(notify, target, args) : undefined;
+        };
+      }
+      return bindMember(target, prop);
+    },
+  });
+  const isolatedCtx = new Proxy(ctx, {
+    get(target, prop) {
+      if (prop === "ui") return isolatedUi;
+      return bindMember(target, prop);
+    },
+  });
+  return { ctx: isolatedCtx, error: () => questionnaireError };
+}
+
+function questionFailureMessage(result: AgentToolResult<unknown>, error: string | undefined): string | undefined {
+  if (!error || !isRecord(result.details)) return undefined;
+  if (result.details.cancelled !== true || result.details.reason !== "cancelled") return undefined;
+  return `Plan-mode questionnaire failed: ${error}`;
+}
+
 function helpResult(tools: Map<string, AnyTool>): AgentToolResult<unknown> {
   const lines = [`plan routes to upstream ${QUESTION_TOOL} and ${COMPLETE_TOOL} (${UPSTREAM_VERSION}):`];
   for (const op of ["question", "complete"] as const) {
@@ -155,7 +206,7 @@ function helpResult(tools: Map<string, AnyTool>): AgentToolResult<unknown> {
   };
 }
 
-async function executePlan(
+export async function executePlan(
   tools: Map<string, AnyTool>,
   toolCallId: string,
   params: Record<string, unknown>,
@@ -175,7 +226,11 @@ async function executePlan(
   // a string" error instead of silently crossing tools.
   const toolParams = op === "question" ? { questions: params.questions } : { plan: params.plan };
   const prepared = tool.prepareArguments ? tool.prepareArguments(toolParams) : toolParams;
-  return tool.execute(toolCallId, prepared, signal, onUpdate as never, ctx);
+  const isolated = op === "question" ? isolateQuestionContext(ctx) : undefined;
+  const result = await tool.execute(toolCallId, prepared, signal, onUpdate as never, isolated?.ctx ?? ctx);
+  const failure = isolated && questionFailureMessage(result, isolated.error());
+  if (failure) throw new Error(failure);
+  return result;
 }
 
 function activate(pi: ExtensionAPI) {
