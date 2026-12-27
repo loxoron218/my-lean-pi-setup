@@ -134,4 +134,5 @@ jobs:
           if [ "${{ inputs.dry_run }}" = "true" ]; then echo "dry_run: would merge PR #$pr."; exit 0; fi
           # PAT, not GITHUB_TOKEN: pushes from GITHUB_TOKEN start no new
           # workflow runs, which would silently skip check/auto-tag/publish.
-          gh pr merge "$pr" --merge
+          # Rebase puts the PR's actual commits on main instead of a merge commit.
+          gh pr merge "$pr" --rebase
