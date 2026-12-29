@@ -4,17 +4,15 @@ import path from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
 
-import { UPSTREAMS, bumpManifestText, collectStatus, leanVersionMatches, renderReport } from "../scripts/check-upstream.mjs";
+import { MANUAL_UPSTREAMS, UPSTREAMS, bumpManifestText, collectStatus, leanVersionMatches, renderReport } from "../scripts/check-upstream.mjs";
 
 const setupRoot = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 
-test("daily sync tracks every package directory exactly once", async () => {
+test("every package directory is either npm-tracked or explicitly manual exactly once", async () => {
 	const entries = await readdir(path.join(setupRoot, "packages"), { withFileTypes: true });
 	const directories = entries.filter((entry) => entry.isDirectory()).map((entry) => entry.name).sort();
-	assert.deepEqual(
-		UPSTREAMS.map((entry) => entry.directory).sort(),
-		directories,
-	);
+	const tracked = [...UPSTREAMS, ...MANUAL_UPSTREAMS].map((entry) => entry.directory).sort();
+	assert.deepEqual(tracked, directories);
 });
 
 test("pins are exact and each lean version matches its pin", async () => {

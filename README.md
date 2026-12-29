@@ -4,7 +4,7 @@
 
 **Your Pi, batteries included. Same power, less drain.**
 
-Lean versions of 7 popular Pi extensions, long-context management, and an `AGENTS.md` template.<br>
+Lean versions of 8 popular Pi extensions, long-context management, and an `AGENTS.md` template.<br>
 Same features, same quality, a fraction of the always-on context.
 
 [简体中文](README.zh-CN.md)
@@ -19,7 +19,7 @@ Same features, same quality, a fraction of the always-on context.
 
 This is the [Pi coding agent](https://github.com/earendil-works/pi) setup I use every day. The goal is simple: send less useless context with every request. Fewer tokens means lower cost, and the model can focus on what matters, so it works smarter. The repo has four parts:
 
-* **Lean versions of 7 measured extensions**: 4 upstream by [`kunkun9527`](https://github.com/kunkun9527/my-lean-pi-setup) plus `pi-plan-mode-lean`, `pi-deep-research-lean` and `pi-dynamic-workflows-lean` in `packages/` — same features, much shorter tool prompts.
+* **Lean versions of 8 measured extensions**: 4 upstream by [`kunkun9527`](https://github.com/kunkun9527/my-lean-pi-setup) plus `pi-plan-mode-lean`, `pi-deep-research-lean`, `pi-dynamic-workflows-lean` and `pi-mattpocock-skills-lean` in `packages/` — same features, less startup context.
 * **Long-context management**: [pi-context-logbook](#pi-context-logbook), my own extension, or [billion-context-pi-lean](#billion-context-pi-lean); pick one.
 * **2 companion tools**: for the base prompt and seeing where tokens go.
 * **An `AGENTS.md` template**.
@@ -67,6 +67,7 @@ Keep in mind:
 | --- | --- | --- |
 | Usage view | [pi-context-view](#pi-context-view) | Shows how many tokens each part uses |
 | Base prompt | [pi-docs-slim](#pi-docs-slim) | Drops the built-in documentation guidance, ~1,400 chars (~350 tokens) per request |
+| Agent skills | [pi-mattpocock-skills-lean](#pi-mattpocock-skills-lean) | Bundles Matt Pocock's engineering skills and keeps dependency descriptions out of `/context` and the first request until a workflow starts |
 
 ### pi-context-view
 
@@ -83,6 +84,16 @@ pi install npm:pi-context-view
 ```bash
 pi install npm:@ssk_dev/pi-docs-slim
 ```
+
+### pi-mattpocock-skills-lean
+
+Bundles a pinned snapshot of [Matt Pocock's skills](https://github.com/mattpocock/skills) (20 engineering skills plus four productivity dependencies). The 13 entry skills are explicit `/skill:<name>` commands. The 11 model-invoked dependency skills are not registered with Pi at startup; when an entry skill starts a workflow, a small extension adds them to Pi's native skill catalog for that session branch.
+
+```bash
+pi install npm:pi-mattpocock-skills-lean
+```
+
+Compared with copying the same snapshot directly into Pi, startup drops from **1,245 to 0 tokens** (100% less): neither `/context` nor the first request contains the dependency descriptions, and the package adds no tool schema. Once a workflow starts, the 11 dependency descriptions return to Pi's native catalog (1,245 tokens per request for the rest of that branch). The startup figure is included in the [extension benchmark](#context-used-at-startup); the post-activation state is not benchmarked. Dependency skills have no direct `/skill:` commands. See the [package README](./packages/pi-mattpocock-skills-lean/README.md) for scope and method.
 
 ## Lean extensions
 
@@ -110,7 +121,7 @@ billion-context-pi-lean is also a lean version, but it is compared with pi-conte
 ### Context used at startup
 
 <!-- token-benchmark:aggregate:start -->
-Together, the 7 Lean extensions cut the always-on context the model reads every turn by **14,633 tokens (92.3%)** versus their pinned upstream versions; the chart is [at the top](#my-lean-pi-setup).
+Together, the 8 Lean extensions cut package-added context at startup by **15,878 tokens (92.8%)** versus their pinned upstream versions; the chart is [at the top](#my-lean-pi-setup).
 
 <details>
 <summary>Per-extension numbers and methodology</summary>
@@ -120,15 +131,17 @@ Together, the 7 Lean extensions cut the always-on context the model reads every 
 | `pi-plan-mode` | **227** | 480 | 253 | **52.7%** |
 | `pi-deep-research` | **0** | 776 | 776 | **100.0%** |
 | `pi-dynamic-workflows` | **0** | 1,924 | 1,924 | **100.0%** |
+| `pi-mattpocock-skills-lean` | **0** | 1,245 | 1,245 | **100.0%** |
 | `pi-web-access-lean` | **153** | 1,165 | 1,012 | **86.9%** |
 | `rpiv-ask-user-question-lean` | **220** | 1,258 | 1,038 | **82.5%** |
 | `rpiv-todo-lean` | **354** | 1,303 | 949 | **72.8%** |
 | `pi-subagents-lean` | **275** | 8,956 | 8,681 | **96.9%** |
-| **Total** | **1,229** | **15,862** | **14,633** | **92.3%** |
+| **Total** | **1,229** | **17,107** | **15,878** | **92.8%** |
 
 - Measured with Pi `1.4.0` and the repository's `npm run benchmark`.
 - Each variant runs in its own temporary process with an empty working directory, home and Pi agent directory.
-- Built-in tools, skills, context files, session history, user messages, other extensions, runtime UI and slash commands are not counted; system-prompt and message additions from `before_agent_start` are.
+- Package tools, package-provided skill descriptions and system-prompt/message additions from `before_agent_start` are counted; built-in tools, unrelated skills, context files, session history, user messages, other extensions, runtime UI and slash commands are not.
+- Skill-package entries report the larger of Pi's pre-hook startup catalog and first-request context, so a hook-only filter cannot claim savings the startup view still shows.
 - Tokens are estimated as `ceil(characters / 4)`, not billed tokens. Upstream versions are the ones each Lean package pins, checked against the lockfile and the installed package.
 
 </details>
@@ -355,7 +368,7 @@ npm run benchmark        # re-measure and update generated benchmark blocks
 npm run benchmark:check  # fail if generated benchmark blocks are stale
 ```
 
-Per-package commands run inside `packages/<name>`. Adding a package: copy the layout of `pi-plan-mode-lean`, add it to the CI matrix in `.github/workflows/check.yml` and to the `UPSTREAMS` table in `scripts/check-upstream.mjs` (watched daily by `.github/workflows/upstream-sync.yml`).
+Per-package commands run inside `packages/<name>`. Adding a package: copy the layout of `pi-plan-mode-lean`, add it to the CI matrix in `.github/workflows/check.yml` and to the `UPSTREAMS` table in `scripts/check-upstream.mjs` (watched daily by `.github/workflows/upstream-sync.yml`), or to `MANUAL_UPSTREAMS` when it vendors a non-npm upstream with its own refresh process.
 
 <details>
 <summary><b>Benchmark commands</b></summary>

@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
+import { existsSync } from "node:fs";
 import { access, mkdtemp, readFile, readdir, rm, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
@@ -15,8 +16,8 @@ const config = JSON.parse(await readFile(path.join(setupRoot, "benchmarks", "con
 const results = JSON.parse(await readFile(path.join(setupRoot, "benchmarks", "results.json"), "utf8"));
 
 test("configuration covers the maintained public Lean wrappers and long-context extensions", async () => {
-  assert.equal(config.extensions.length, 9);
-  assert.equal(config.extensions.filter((extension) => (extension.group ?? "lean") === "lean").length, 7);
+  assert.equal(config.extensions.length, 10);
+  assert.equal(config.extensions.filter((extension) => (extension.group ?? "lean") === "lean").length, 8);
   assert.deepEqual(
     config.extensions.filter((extension) => extension.group === "context").map((extension) => extension.directory),
     ["pi-context-logbook", "billion-context-pi-lean"],
@@ -26,6 +27,16 @@ test("configuration covers the maintained public Lean wrappers and long-context 
   for (const extension of config.extensions) {
     const packageRoot = path.join(packagesRoot, extension.directory);
     await access(path.join(packageRoot, extension.leanEntry ?? "index.ts"));
+    if (extension.kind === "skill-package") {
+      const packageJson = JSON.parse(await readFile(path.join(packageRoot, "package.json"), "utf8"));
+      const lock = JSON.parse(await readFile(path.join(packageRoot, "skills-lock.json"), "utf8"));
+      assert.match(lock.upstream.commit, /^[0-9a-f]{40,64}$/);
+      assert.ok(Array.isArray(packageJson.pi?.skills) && packageJson.pi.skills.length > 0);
+      assert.ok(Array.isArray(packageJson.pi?.extensions) && packageJson.pi.extensions.length > 0);
+      const bundledPaths = new Set(lock.skills.map((skill) => skill.path));
+      for (const registered of packageJson.pi.skills) assert.ok(bundledPaths.has(registered.replace(/^\.\//, "")));
+      continue;
+    }
     // Only long-context extensions may be original designs without an upstream to compare against.
     if (!extension.upstreamPackage) {
       assert.equal(extension.group, "context");
@@ -56,6 +67,20 @@ test("snapshot arithmetic and aggregate totals are internally consistent", () =>
   for (const extension of results.extensions) {
     const defaultProfile = extension.profiles.find((profile) => profile.id === "default") ?? extension.profiles[0];
     for (const profile of extension.profiles) {
+      if (extension.measurementKind === "skill-package") {
+        for (const measurement of [profile.lean, profile.upstream]) {
+          assert.ok(Number.isInteger(measurement.baseTokens), `${extension.id}: ${profile.id} needs pre-hook base tokens`);
+          assert.ok(Number.isInteger(measurement.firstRequestTokens), `${extension.id}: ${profile.id} needs first-request tokens`);
+        }
+        assert.equal(profile.lean.baseTokens, 0, `${extension.id}: ${profile.id} Lean pre-hook startup must be empty`);
+        assert.equal(profile.lean.firstRequestTokens, 0, `${extension.id}: ${profile.id} Lean first request must be empty`);
+        assert.ok(profile.upstream.baseTokens > 0, `${extension.id}: ${profile.id} upstream baseline must include skills`);
+      }
+      for (const measurement of [profile.lean, profile.upstream]) {
+        if (!measurement || measurement.baseTokens === undefined) continue;
+        assert.equal(measurement.totalTokens, Math.max(measurement.baseTokens, measurement.firstRequestTokens));
+        assert.ok(measurement.totalTokens >= measurement.baseTokens, "a hook cannot hide pre-hook startup context");
+      }
       if (!profile.upstream) {
         assert.equal(extension.upstreamPackage, undefined);
         continue;
@@ -88,18 +113,27 @@ test("all generated README blocks have exactly one start and end marker", async 
     path.join(setupRoot, "README.zh-CN.md"),
   ];
   const benchmarkBlockOptional = new Set();
-  for (const extension of config.extensions.filter((item) => item.upstreamPackage)) {
+  const summaryOptional = new Set();
+  for (const extension of config.extensions.filter((item) => item.upstreamPackage || item.kind === "skill-package")) {
+    if (!existsSync(path.join(packagesRoot, extension.directory))) continue;
     for (const fileName of ["README.md", "README_zh-CN.md"]) {
       const filePath = path.join(packagesRoot, extension.directory, fileName);
+      const exists = await access(filePath).then(() => true, () => false);
+      if (!exists) {
+        assert.notEqual(fileName, "README.md", `${filePath} is required`);
+        continue;
+      }
       files.push(filePath);
       if (extension.readmeBenchmarkBlock === false) benchmarkBlockOptional.add(filePath);
+      if (extension.perExtensionChart === false) summaryOptional.add(filePath);
     }
   }
 
   for (const filePath of files) {
     const content = await readFile(filePath, "utf8");
     const isSetupReadme = path.dirname(filePath) === setupRoot;
-    const ids = isSetupReadme ? ["aggregate", "context"] : ["summary"];
+    const ids = isSetupReadme ? ["aggregate", "context"] : [];
+    if (!isSetupReadme && !summaryOptional.has(filePath)) ids.push("summary");
     if (!isSetupReadme && !benchmarkBlockOptional.has(filePath)) ids.push("benchmark");
     for (const id of ids) {
       assert.equal(content.split(`<!-- token-benchmark:${id}:start -->`).length - 1, 1, `${filePath}: ${id} start`);
@@ -151,6 +185,6 @@ test("report runs all measurements with isolated worker cwd and environment", as
     timeout: 180_000,
     maxBuffer: 2 * 1024 * 1024,
   });
-  assert.match(stdout, /Measuring 9 extensions in isolated Pi sessions/);
+  assert.match(stdout, /Measuring 10 extensions in isolated Pi sessions/);
   assert.match(stdout, /Report only: no files changed/);
 });

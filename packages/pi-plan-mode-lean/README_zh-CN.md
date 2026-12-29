@@ -1,7 +1,7 @@
 # @ssk_dev/pi-plan-mode-lean
 
 <!-- token-benchmark:summary:start -->
-> **Token 基准：Lean 254，上游 `@narumitw/pi-plan-mode@0.59.4` 480，减少 47.1%。**
+<p align="center"><img src="assets/chart.zh-CN.svg" alt="常驻上下文：上游 480 tokens，精简版 227，少 52.7%" width="800"></p>
 <!-- token-benchmark:summary:end -->
 > 更多 lean 扩展见 [my-lean-pi-setup 单体仓库](https://github.com/loxoron218/my-lean-pi-setup)
 
@@ -12,15 +12,14 @@
 ## 上下文占用基准测试
 
 <!-- token-benchmark:benchmark:start -->
-单独启用本扩展时，模型可见的常驻初始化上下文如下：
+只启用这一个扩展时，模型每轮都会读到的内容：
 
-| 版本 | 工具与 Prompt 构成 | 合计 |
+| 版本 | 构成 | 合计 |
 | --- | --- | ---: |
-| Lean `pi-plan-mode-lean@0.59.4-lean.1` | `plan` (254) | **254** |
+| Lean `pi-plan-mode-lean@0.59.4-lean.1` | `plan` (227) | **227** |
 | 上游 `@narumitw/pi-plan-mode@0.59.4` | `plan_mode_question` (343) + `plan_mode_complete` (137) | **480** |
 
-节省 **226 tokens（47.1%）**。
-测量环境为 Pi 1.3.0 的独立临时进程、空白工作目录与空白配置。排除内置工具、Skills、上下文文件、会话历史、用户消息、无关扩展、运行时 UI 与 Slash Commands；计入扩展的 `before_agent_start` 注入。Token 是按 `ceil(字符数 / 4)` 计算的固定字符代理估算，并非模型 tokenizer 实际计费值。
+<sub>测量方式：Pi 1.4.0，每个版本在独立的临时进程里测，工作目录和配置都是空的。计入包提供的工具、包自带的 skill 描述和 `before_agent_start` 注入的内容；不计内置工具、无关 Skills、上下文文件、会话历史、用户消息、其他扩展、运行时 UI 和 Slash Commands。Token 按 `ceil(字符数 / 4)` 估算，不是实际计费值。</sub>
 <!-- token-benchmark:benchmark:end -->
 
 ## 核心特性

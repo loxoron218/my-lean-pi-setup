@@ -125,10 +125,14 @@ async function measureAll(extensionConfigs) {
   for (const extensionConfig of extensionConfigs) {
     const packageRoot = containedPath(packagesRoot, extensionConfig.directory, `${extensionConfig.id}: directory`);
     const leanPackage = JSON.parse(await readFile(path.join(packageRoot, "package.json"), "utf8"));
+    const skillPackage = extensionConfig.kind === "skill-package";
     // Extensions without an upstream (original designs) are measured alone.
     let upstreamPackage;
     let upstreamExtensionPath;
-    if (extensionConfig.upstreamPackage) {
+    let skillSnapshot;
+    if (skillPackage) {
+      skillSnapshot = await validateSkillPackage(packageRoot, leanPackage, extensionConfig);
+    } else if (extensionConfig.upstreamPackage) {
       const dependency = await validateUpstreamDependency(packageRoot, leanPackage, extensionConfig);
       upstreamPackage = dependency.upstreamPackage;
       const upstreamEntry = upstreamPackage.pi?.extensions?.[0] ?? upstreamPackage.main;
@@ -143,6 +147,43 @@ async function measureAll(extensionConfigs) {
     console.log(`  ${extensionConfig.displayName}`);
     const profiles = [];
     for (const profile of extensionConfig.profiles) {
+      if (skillPackage) {
+        const leanSkillPaths = [];
+        for (const relativePath of leanPackage.pi?.skills ?? []) {
+          const skillRoot = containedPath(packageRoot, relativePath, `${extensionConfig.id}: lean skill`);
+          await access(path.join(skillRoot, "SKILL.md"));
+          leanSkillPaths.push(skillRoot);
+        }
+        const lean = await runMeasurement({
+          extensionId: extensionConfig.id,
+          variant: "lean",
+          profile,
+          extensionPath: leanExtensionPath,
+          skillPackage: { skillPaths: leanSkillPaths },
+        });
+        piVersion ??= lean.piVersion;
+        const upstream = await runMeasurement({
+          extensionId: extensionConfig.id,
+          variant: "upstream",
+          profile,
+          skillPackage: { skillPaths: skillSnapshot.skillPaths },
+        });
+        if (lean.piVersion !== piVersion || upstream.piVersion !== piVersion) {
+          throw new Error(`${extensionConfig.id}: inconsistent Pi versions during measurement.`);
+        }
+        const savedTokens = upstream.totalTokens - lean.totalTokens;
+        profiles.push({
+          id: profile.id,
+          label: profile.label,
+          ...(profile.labelZh ? { labelZh: profile.labelZh } : {}),
+          lean: compactMeasurement(lean),
+          upstream: compactMeasurement(upstream),
+          savedTokens,
+          reductionPercent: upstream.totalTokens === 0 ? 0 : round1(savedTokens / upstream.totalTokens * 100),
+        });
+        console.log(`    ${profile.label}: ${lean.totalTokens} vs ${upstream.totalTokens} (${signed(savedTokens)} saved)`);
+        continue;
+      }
       const lean = await runMeasurement({
         extensionId: extensionConfig.id,
         variant: "lean",
@@ -186,7 +227,12 @@ async function measureAll(extensionConfigs) {
       group: extensionConfig.group ?? "lean",
       leanPackage: leanPackage.name,
       leanVersion: leanPackage.version,
-      ...(upstreamPackage ? { upstreamPackage: upstreamPackage.name, upstreamVersion: upstreamPackage.version } : {}),
+      ...(skillPackage ? { measurementKind: "skill-package" } : {}),
+      ...(skillPackage
+        ? { upstreamPackage: skillSnapshot.upstreamPackage, upstreamVersion: skillSnapshot.upstreamVersion }
+        : upstreamPackage
+          ? { upstreamPackage: upstreamPackage.name, upstreamVersion: upstreamPackage.version }
+          : {}),
       profiles,
     });
   }
@@ -208,7 +254,7 @@ async function measureAll(extensionConfigs) {
   };
 }
 
-async function runMeasurement({ extensionId, variant, profile, extensionPath, adapterFactory }) {
+async function runMeasurement({ extensionId, variant, profile, extensionPath, adapterFactory, skillPackage }) {
   const tempRoot = await mkdtemp(path.join(os.tmpdir(), `pi-token-bench-${extensionId}-${variant}-`));
   const home = path.join(tempRoot, "home");
   const cwd = path.join(tempRoot, "cwd");
@@ -230,7 +276,15 @@ async function runMeasurement({ extensionId, variant, profile, extensionPath, ad
       const source = `import { ${adapterFactory.exportName} as createExtension } from ${JSON.stringify(moduleUrl)};\nexport default createExtension(${options});\n`;
       await writeFile(measuredExtensionPath, source, "utf8");
     }
-    await writeFile(inputPath, `${JSON.stringify({ extensionPath: measuredExtensionPath, cwd, agentDir, resultPath }, null, 2)}\n`, "utf8");
+    const workerInput = { cwd, agentDir, resultPath };
+    if (skillPackage) {
+      workerInput.mode = "skill-package";
+      workerInput.skillPaths = skillPackage.skillPaths;
+      if (measuredExtensionPath) workerInput.extensionPath = measuredExtensionPath;
+    } else {
+      workerInput.extensionPath = measuredExtensionPath;
+    }
+    await writeFile(inputPath, `${JSON.stringify(workerInput, null, 2)}\n`, "utf8");
     const result = await spawnWorker(inputPath, isolatedEnvironment(home, agentDir), cwd);
     if (result.code !== 0) {
       throw new Error(`${extensionId}/${variant}/${profile.id} exited ${result.code}.\n${result.stderr || result.stdout}`);
@@ -307,6 +361,13 @@ function compactMeasurement(measurement) {
   return {
     totalTokens: measurement.totalTokens,
     toolTokens: measurement.toolTokens,
+    ...(measurement.baseTokens !== undefined
+      ? {
+          baseTokens: measurement.baseTokens,
+          firstRequestTokens: measurement.firstRequestTokens,
+          skillTokens: measurement.skillTokens,
+        }
+      : {}),
     promptDeltaTokens: measurement.promptDeltaTokens,
     promptDeltaChars: measurement.promptDeltaChars,
     eventMessageChars: measurement.eventMessageChars,
@@ -331,6 +392,7 @@ function renderAllReadmes(result, extensionConfigs) {
     const packageRoot = path.join(packagesRoot, extension.directory);
     for (const [fileName, language] of [["README.md", "en"], [EXTENSION_ZH_README, "zh"]]) {
       const filePath = path.join(packageRoot, fileName);
+      if (!existsSync(filePath)) continue;
       files.set(filePath, renderExtensionReadme(filePath, extension, result.piVersion, language));
     }
   }
@@ -412,27 +474,30 @@ function extensionBenchmark(extension, piVersion, language) {
   const profile = extension.profiles[0];
   const leanTools = breakdown(profile.lean, language);
   const upstreamTools = breakdown(profile.upstream, language);
+  const skillPackage = extension.measurementKind === "skill-package";
   if (language === "zh") {
     return [
-      "只启用这一个扩展时，模型每轮都会读到的内容：",
+      skillPackage ? "只启用这个 skill 包时，启动时（工作流开始前）新增的上下文：" : "只启用这一个扩展时，模型每轮都会读到的内容：",
       "",
       "| 版本 | 构成 | 合计 |",
       "| --- | --- | ---: |",
       `| Lean \`${extension.leanPackage}@${extension.leanVersion}\` | ${leanTools} | **${format(profile.lean.totalTokens)}** |`,
       `| 上游 \`${extension.upstreamPackage}@${extension.upstreamVersion}\` | ${upstreamTools} | **${format(profile.upstream.totalTokens)}** |`,
       "",
-      methodLine(piVersion, "zh"),
+      methodLine(piVersion, "zh", skillPackage),
     ].join("\n");
   }
   return [
-    "With only this extension enabled, what the model reads on every turn:",
+    skillPackage
+      ? "With only this skill package enabled, package-added context at startup (before a workflow starts):"
+      : "With only this extension enabled, what the model reads on every turn:",
     "",
     "| Variant | Breakdown | Total |",
     "| --- | --- | ---: |",
     `| Lean \`${extension.leanPackage}@${extension.leanVersion}\` | ${leanTools} | **${format(profile.lean.totalTokens)}** |`,
     `| Upstream \`${extension.upstreamPackage}@${extension.upstreamVersion}\` | ${upstreamTools} | **${format(profile.upstream.totalTokens)}** |`,
     "",
-    methodLine(piVersion, "en"),
+    methodLine(piVersion, "en", skillPackage),
   ].join("\n");
 }
 
@@ -460,7 +525,7 @@ function profileBenchmark(extension, piVersion, language) {
       "",
       detailed,
       "",
-      methodLine(piVersion, "zh"),
+      methodLine(piVersion, "zh", extension.measurementKind === "skill-package"),
     ].join("\n");
   }
   return [
@@ -472,7 +537,7 @@ function profileBenchmark(extension, piVersion, language) {
     "",
     detailed,
     "",
-    methodLine(piVersion, "en"),
+    methodLine(piVersion, "en", extension.measurementKind === "skill-package"),
   ].join("\n");
 }
 
@@ -486,7 +551,7 @@ function aggregateBenchmark(result, language) {
   const totals = result.totals;
   if (language === "zh") {
     return [
-      `${count} 个精简版合计，模型每轮都要读的常驻上下文比锁定的上游版本少 **${format(totals.savedTokens)} tokens（${totals.reductionPercent.toFixed(1)}%）**，对比图见[开头](#我的-pi-精简配置)。`,
+      `${count} 个精简版合计，启动时新增的常驻上下文比锁定的上游版本少 **${format(totals.savedTokens)} tokens（${totals.reductionPercent.toFixed(1)}%）**，对比图见[开头](#我的-pi-精简配置)。`,
       "",
       "<details>",
       "<summary>逐项数字和测量方式</summary>",
@@ -498,14 +563,15 @@ function aggregateBenchmark(result, language) {
       "",
       `- 用 Pi \`${result.piVersion}\` 和仓库里的 \`npm run benchmark\` 测量。`,
       "- 每个版本在独立的临时进程里测，工作目录、Home 和 Pi Agent 目录都是空的。",
-      "- 不计内置工具、Skills、上下文文件、会话历史、用户消息、其他扩展、运行时 UI 和 Slash Commands；计入 `before_agent_start` 注入的系统提示和消息。",
+      "- 计入包提供的工具、包自带的 skill 描述和 `before_agent_start` 注入的系统提示和消息；不计内置工具、无关 Skills、上下文文件、会话历史、用户消息、其他扩展、运行时 UI 和 Slash Commands。",
+      "- Skill 包条目取 Pi 的 `before_agent_start` 前基础目录和首次请求上下文中较大的一个，避免只靠 Hook 过滤却仍显示为 0。",
       "- Token 按 `ceil(字符数 / 4)` 估算，不是实际计费值。上游版本是各精简包锁定的版本，已对照 lockfile 和已安装的包核对。",
       "",
       "</details>",
     ].join("\n");
   }
   return [
-    `Together, the ${count} Lean extensions cut the always-on context the model reads every turn by **${format(totals.savedTokens)} tokens (${totals.reductionPercent.toFixed(1)}%)** versus their pinned upstream versions; the chart is [at the top](#my-lean-pi-setup).`,
+    `Together, the ${count} Lean extensions cut package-added context at startup by **${format(totals.savedTokens)} tokens (${totals.reductionPercent.toFixed(1)}%)** versus their pinned upstream versions; the chart is [at the top](#my-lean-pi-setup).`,
     "",
     "<details>",
     "<summary>Per-extension numbers and methodology</summary>",
@@ -517,7 +583,8 @@ function aggregateBenchmark(result, language) {
     "",
     `- Measured with Pi \`${result.piVersion}\` and the repository's \`npm run benchmark\`.`,
     "- Each variant runs in its own temporary process with an empty working directory, home and Pi agent directory.",
-    "- Built-in tools, skills, context files, session history, user messages, other extensions, runtime UI and slash commands are not counted; system-prompt and message additions from `before_agent_start` are.",
+    "- Package tools, package-provided skill descriptions and system-prompt/message additions from `before_agent_start` are counted; built-in tools, unrelated skills, context files, session history, user messages, other extensions, runtime UI and slash commands are not.",
+    "- Skill-package entries report the larger of Pi's pre-hook startup catalog and first-request context, so a hook-only filter cannot claim savings the startup view still shows.",
     "- Tokens are estimated as `ceil(characters / 4)`, not billed tokens. Upstream versions are the ones each Lean package pins, checked against the lockfile and the installed package.",
     "",
     "</details>",
@@ -558,6 +625,8 @@ function renderCharts(result) {
   for (const text of Object.values(chartText)) {
     files.set(path.join(setupRoot, "benchmarks", text.file), renderChart(result, text));
     for (const extension of result.extensions.filter((item) => item.upstreamPackage)) {
+      const extensionConfig = config.extensions.find((item) => item.id === extension.id);
+      if (extensionConfig?.perExtensionChart === false) continue;
       files.set(path.join(packagesRoot, extension.directory, EXTENSION_CHART_DIR, text.file), renderExtensionChart(extension, text));
     }
   }
@@ -657,11 +726,11 @@ function escapeXml(value) {
   return String(value).replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;");
 }
 
-function methodLine(piVersion, language) {
+function methodLine(piVersion, language, skillPackage = false) {
   if (language === "zh") {
-    return `<sub>测量方式：Pi ${piVersion}，每个版本在独立的临时进程里测，工作目录和配置都是空的。不计内置工具、Skills、上下文文件、会话历史、用户消息、其他扩展、运行时 UI 和 Slash Commands；计入 \`before_agent_start\` 注入的内容。Token 按 \`ceil(字符数 / 4)\` 估算，不是实际计费值。</sub>`;
+    return `<sub>测量方式：Pi ${piVersion}，每个版本在独立的临时进程里测，工作目录和配置都是空的。计入包提供的工具、包自带的 skill 描述和 \`before_agent_start\` 注入的内容；不计内置工具、无关 Skills、上下文文件、会话历史、用户消息、其他扩展、运行时 UI 和 Slash Commands。${skillPackage ? "Skill 包取 `before_agent_start` 前基础目录和首次请求上下文中较大的一个。" : ""}Token 按 \`ceil(字符数 / 4)\` 估算，不是实际计费值。</sub>`;
   }
-  return `<sub>Method: Pi ${piVersion}, each variant measured in its own temporary process with an empty working directory and configuration. Built-in tools, skills, context files, session history, user messages, other extensions, runtime UI and slash commands are not counted; \`before_agent_start\` additions are. Tokens are estimated as \`ceil(characters / 4)\`, not billed tokens.</sub>`;
+  return `<sub>Method: Pi ${piVersion}, each variant measured in its own temporary process with an empty working directory and configuration. Package tools, package-provided skill descriptions and \`before_agent_start\` additions are counted; built-in tools, unrelated skills, context files, session history, user messages, other extensions, runtime UI and slash commands are not.${skillPackage ? " Skill-package entries report the larger of Pi's pre-hook base catalog and first-request context." : ""} Tokens are estimated as \`ceil(characters / 4)\`, not billed tokens.</sub>`;
 }
 
 function profileDisplayLabel(profile, language) {
@@ -672,7 +741,11 @@ function profileDisplayLabel(profile, language) {
 }
 
 function breakdown(measurement, language) {
-  const parts = measurement.tools.map((tool) => `\`${tool.name}\` (${format(tool.tokens)})`);
+  const parts = [];
+  if (measurement.skillTokens > 0) {
+    parts.push(`${language === "zh" ? "skill 描述" : "skill descriptions"} (${format(measurement.skillTokens)})`);
+  }
+  parts.push(...measurement.tools.map((tool) => `\`${tool.name}\` (${format(tool.tokens)})`));
   if (measurement.promptDeltaTokens !== 0) {
     parts.push(`${language === "zh" ? "提示词注入" : "prompt additions"} (${format(measurement.promptDeltaTokens)})`);
   }
@@ -704,10 +777,11 @@ function readFileSyncText(filePath) {
 
 async function preloadReadmes() {
   const cache = new Map();
-  for (const extension of config.extensions.filter((item) => item.upstreamPackage)) {
+  for (const extension of config.extensions.filter((item) => item.upstreamPackage || item.kind === "skill-package")) {
     const root = path.join(packagesRoot, extension.directory);
     for (const fileName of ["README.md", EXTENSION_ZH_README]) {
       const filePath = path.join(root, fileName);
+      if (!existsSync(filePath)) continue;
       cache.set(filePath, await readFile(filePath, "utf8"));
     }
   }
@@ -718,6 +792,48 @@ async function preloadReadmes() {
   globalThis.__benchmarkReadCache = cache;
 }
 
+
+async function validateSkillPackage(packageRoot, leanPackage, extensionConfig) {
+  const lock = JSON.parse(await readFile(path.join(packageRoot, "skills-lock.json"), "utf8"));
+  if (lock.schemaVersion !== 2 || typeof lock.upstream?.repository !== "string" || !/^[0-9a-f]{40,64}$/.test(lock.upstream?.commit ?? "")) {
+    throw new Error(`${extensionConfig.id}: skills-lock.json must pin an upstream repository at a full commit.`);
+  }
+  let upstreamPackage;
+  try {
+    upstreamPackage = new URL(lock.upstream.repository).pathname.replace(/^\/+|\/+$/g, "").replace(/\.git$/, "");
+  } catch {
+    throw new Error(`${extensionConfig.id}: invalid upstream repository URL.`);
+  }
+  if (!upstreamPackage) throw new Error(`${extensionConfig.id}: upstream repository has no path.`);
+  if (!Array.isArray(lock.skills) || lock.skills.length === 0) {
+    throw new Error(`${extensionConfig.id}: skills-lock.json lists no bundled skills.`);
+  }
+  const seenPaths = new Set();
+  const skillPaths = [];
+  for (const skill of lock.skills) {
+    if (typeof skill.name !== "string" || typeof skill.path !== "string") {
+      throw new Error(`${extensionConfig.id}: invalid skill entry in skills-lock.json.`);
+    }
+    const skillRoot = containedPath(packageRoot, skill.path, `${extensionConfig.id}: bundled skill`);
+    if (seenPaths.has(skillRoot)) throw new Error(`${extensionConfig.id}: duplicate bundled skill path ${skill.path}`);
+    seenPaths.add(skillRoot);
+    await access(path.join(skillRoot, "SKILL.md"));
+    skillPaths.push(skillRoot);
+  }
+  if (!Array.isArray(leanPackage.pi?.skills) || leanPackage.pi.skills.length === 0) {
+    throw new Error(`${extensionConfig.id}: package.json must register entry skills.`);
+  }
+  for (const relativePath of leanPackage.pi.skills) {
+    const skillRoot = containedPath(packageRoot, relativePath, `${extensionConfig.id}: lean skill`);
+    if (!seenPaths.has(skillRoot)) throw new Error(`${extensionConfig.id}: registered skill is not in skills-lock.json: ${relativePath}`);
+    await access(path.join(skillRoot, "SKILL.md"));
+  }
+  return {
+    skillPaths,
+    upstreamPackage,
+    upstreamVersion: lock.upstream.commit.slice(0, 7),
+  };
+}
 
 async function validateUpstreamDependency(packageRoot, leanPackage, extensionConfig) {
   const packageName = extensionConfig.upstreamPackage;

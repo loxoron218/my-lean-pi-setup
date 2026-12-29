@@ -46,6 +46,15 @@ export const UPSTREAMS = [
 	{ directory: "ponytail-lean", upstream: "@dietrichgebert/ponytail", field: "dependencies" },
 ];
 
+// Vendored GitHub snapshots cannot be tracked through npm. They are listed so
+// every package directory is accounted for; refresh steps live in the package.
+export const MANUAL_UPSTREAMS = [
+	{
+		directory: "pi-mattpocock-skills-lean",
+		reason: "vendored GitHub snapshot; see packages/pi-mattpocock-skills-lean/MAINTENANCE.md",
+	},
+];
+
 export function leanVersionMatches(version, pin) {
 	return version === pin || new RegExp(`^${escapeRegExp(pin)}-lean\\.\\d+$`).test(version);
 }

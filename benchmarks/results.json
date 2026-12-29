@@ -1,13 +1,13 @@
 {
   "schemaVersion": 1,
-  "generatedAt": "2026-12-16T19:45:50.475Z",
+  "generatedAt": "2026-12-28T23:46:50.802Z",
   "estimator": "fixed character proxy: ceil(characters / 4)",
   "piVersion": "1.4.0",
   "totals": {
     "leanTokens": 1229,
-    "upstreamTokens": 15862,
-    "savedTokens": 14633,
-    "reductionPercent": 92.3
+    "upstreamTokens": 17107,
+    "savedTokens": 15878,
+    "reductionPercent": 92.8
   },
   "extensions": [
     {
@@ -202,6 +202,49 @@
             ]
           },
           "savedTokens": 1924,
+          "reductionPercent": 100
+        }
+      ]
+    },
+    {
+      "id": "mattpocock-skills",
+      "directory": "my-lean-pi-setup/packages/pi-mattpocock-skills-lean",
+      "displayName": "Matt Pocock Skills",
+      "group": "lean",
+      "leanPackage": "pi-mattpocock-skills-lean",
+      "leanVersion": "1.3.2-lean.4",
+      "measurementKind": "skill-package",
+      "upstreamPackage": "mattpocock/skills",
+      "upstreamVersion": "06b275a",
+      "profiles": [
+        {
+          "id": "default",
+          "label": "Default",
+          "lean": {
+            "totalTokens": 0,
+            "toolTokens": 0,
+            "baseTokens": 0,
+            "firstRequestTokens": 0,
+            "skillTokens": 0,
+            "promptDeltaTokens": 0,
+            "promptDeltaChars": 0,
+            "eventMessageChars": 0,
+            "activeToolNames": [],
+            "tools": []
+          },
+          "upstream": {
+            "totalTokens": 1245,
+            "toolTokens": 0,
+            "baseTokens": 1245,
+            "firstRequestTokens": 1245,
+            "skillTokens": 1245,
+            "promptDeltaTokens": 0,
+            "promptDeltaChars": 0,
+            "eventMessageChars": 0,
+            "activeToolNames": [],
+            "tools": []
+          },
+          "savedTokens": 1245,
           "reductionPercent": 100
         }
       ]

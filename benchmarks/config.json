@@ -43,6 +43,20 @@
       ]
     },
     {
+      "id": "mattpocock-skills",
+      "kind": "skill-package",
+      "directory": "my-lean-pi-setup/packages/pi-mattpocock-skills-lean",
+      "displayName": "Matt Pocock Skills",
+      "displayDirectory": "pi-mattpocock-skills-lean",
+      "perExtensionChart": false,
+      "profiles": [
+        {
+          "id": "default",
+          "label": "Default"
+        }
+      ]
+    },
+    {
       "id": "web-access",
       "directory": "pi-web-access-lean",
       "displayName": "Web Access",

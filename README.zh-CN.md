@@ -4,7 +4,7 @@
 
 **给 Pi 装上电池，能耗更低，干活一样好。**
 
-7 个常用 Pi 扩展的精简版、长上下文管理，外加一份 `AGENTS.md` 规则模板。<br>
+8 个常用 Pi 扩展的精简版、长上下文管理，外加一份 `AGENTS.md` 规则模板。<br>
 功能和效果不变，常驻上下文只剩一小部分。
 
 [English](README.md)
@@ -19,7 +19,7 @@
 
 这是我自己在用的 [Pi coding agent](https://github.com/earendil-works/pi) 配置，目标是让每次请求少带点没用的上下文。这样 token 更少、成本更低，模型也能把注意力放在真正重要的内容上，表现更聪明。仓库里有四样东西：
 
-* **7 个常用扩展的精简版**：上游 [`kunkun9527`](https://github.com/kunkun9527/my-lean-pi-setup) 的 4 个，加上本仓库 `packages/` 里的 `pi-plan-mode-lean`、`pi-deep-research-lean` 和 `pi-dynamic-workflows-lean`——功能不变，工具说明短得多。
+* **8 个常用扩展的精简版**：上游 [`kunkun9527`](https://github.com/kunkun9527/my-lean-pi-setup) 的 4 个，加上本仓库 `packages/` 里的 `pi-plan-mode-lean`、`pi-deep-research-lean`、`pi-dynamic-workflows-lean` 和 `pi-mattpocock-skills-lean`——功能不变，启动时占用的上下文更少。
 * **长上下文管理**：我自己写的 [pi-context-logbook](#pi-context-logbook)，或 [billion-context-pi-lean](#billion-context-pi-lean)，二选一。
 * **2 个搭配使用的组件**：分别负责基础 Prompt 和用量查看。
 * **一份 `AGENTS.md` 规则模板**。
@@ -66,6 +66,7 @@
 | --- | --- | --- |
 | 查看用量 | [pi-context-view](#pi-context-view) | 看各部分分别占多少 token |
 | 基础 Prompt | [pi-docs-slim](#pi-docs-slim) | 去掉默认附带的文档说明，每条请求少约 1,400 字符（约 350 tokens） |
+| Agent skills | [pi-mattpocock-skills-lean](#pi-mattpocock-skills-lean) | 打包 Matt Pocock 的工程 skills，并在工作流开始前让依赖 skill 不出现在 `/context` 和第一次请求里 |
 
 ### pi-context-view
 
@@ -82,6 +83,16 @@ pi install npm:pi-context-view
 ```bash
 pi install npm:@ssk_dev/pi-docs-slim
 ```
+
+### pi-mattpocock-skills-lean
+
+打包 [Matt Pocock's skills](https://github.com/mattpocock/skills) 的固定快照（20 个工程 skill 加四个 productivity 依赖）。13 个入口 skill 是显式的 `/skill:<name>` 命令。11 个模型调用的依赖 skill 在启动时不注册到 Pi；当一个入口 skill 启动工作流后，一个小扩展把它们加入当前会话分支的 Pi 原生 skill 目录。
+
+```bash
+pi install npm:pi-mattpocock-skills-lean
+```
+
+和直接复制同一份快照相比，启动时依赖 skill 描述从 **1,245 降到 0 tokens**（少 100%）：`/context` 和第一次请求都不包含这些描述，包本身也不添加工具 schema。工作流开始后，11 个依赖描述会回到 Pi 原生目录（该分支后续每次请求 1,245 tokens）。启动数字计入[下方的扩展基准](#启动时的上下文占用)；激活后的状态不参与基准。依赖 skill 没有直接 `/skill:` 命令。详细的测量范围和方式见[包 README](./packages/pi-mattpocock-skills-lean/README.md)。
 
 ## 精简版扩展
 
@@ -102,7 +113,7 @@ billion-context-pi-lean 也是精简版，但它放在[长上下文管理](#长�
 ### 启动时的上下文占用
 
 <!-- token-benchmark:aggregate:start -->
-7 个精简版合计，模型每轮都要读的常驻上下文比锁定的上游版本少 **14,633 tokens（92.3%）**，对比图见[开头](#我的-pi-精简配置)。
+8 个精简版合计，启动时新增的常驻上下文比锁定的上游版本少 **15,878 tokens（92.8%）**，对比图见[开头](#我的-pi-精简配置)。
 
 <details>
 <summary>逐项数字和测量方式</summary>
@@ -112,15 +123,17 @@ billion-context-pi-lean 也是精简版，但它放在[长上下文管理](#长�
 | `pi-plan-mode` | **227** | 480 | 253 | **52.7%** |
 | `pi-deep-research` | **0** | 776 | 776 | **100.0%** |
 | `pi-dynamic-workflows` | **0** | 1,924 | 1,924 | **100.0%** |
+| `pi-mattpocock-skills-lean` | **0** | 1,245 | 1,245 | **100.0%** |
 | `pi-web-access-lean` | **153** | 1,165 | 1,012 | **86.9%** |
 | `rpiv-ask-user-question-lean` | **220** | 1,258 | 1,038 | **82.5%** |
 | `rpiv-todo-lean` | **354** | 1,303 | 949 | **72.8%** |
 | `pi-subagents-lean` | **275** | 8,956 | 8,681 | **96.9%** |
-| **合计** | **1,229** | **15,862** | **14,633** | **92.3%** |
+| **合计** | **1,229** | **17,107** | **15,878** | **92.8%** |
 
 - 用 Pi `1.4.0` 和仓库里的 `npm run benchmark` 测量。
 - 每个版本在独立的临时进程里测，工作目录、Home 和 Pi Agent 目录都是空的。
-- 不计内置工具、Skills、上下文文件、会话历史、用户消息、其他扩展、运行时 UI 和 Slash Commands；计入 `before_agent_start` 注入的系统提示和消息。
+- 计入包提供的工具、包自带的 skill 描述和 `before_agent_start` 注入的系统提示和消息；不计内置工具、无关 Skills、上下文文件、会话历史、用户消息、其他扩展、运行时 UI 和 Slash Commands。
+- Skill 包条目取 Pi 的 `before_agent_start` 前基础目录和首次请求上下文中较大的一个，避免只靠 Hook 过滤却仍显示为 0。
 - Token 按 `ceil(字符数 / 4)` 估算，不是实际计费值。上游版本是各精简包锁定的版本，已对照 lockfile 和已安装的包核对。
 
 </details>

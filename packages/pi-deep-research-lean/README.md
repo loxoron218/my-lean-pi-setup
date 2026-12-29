@@ -1,7 +1,7 @@
 # pi-deep-research-lean
 
 <!-- token-benchmark:summary:start -->
-> **Token benchmark: Lean 0, upstream `pi-deep-research@0.4.1` 776 — 100.0% fewer.**
+<p align="center"><img src="assets/chart.svg" alt="Always-on context: 776 tokens upstream, 0 Lean, 100.0% less" width="800"></p>
 <!-- token-benchmark:summary:end -->
 > More lean extensions in the [my-lean-pi-setup monorepo](https://github.com/loxoron218/my-lean-pi-setup)
 
@@ -12,15 +12,14 @@ A lightweight Pi wrapper for [`pi-deep-research`](https://github.com/fank/pi-dee
 ## Context Footprint Benchmark
 
 <!-- token-benchmark:benchmark:start -->
-With only this extension enabled, its recurring model-facing initialization contribution is:
+With only this extension enabled, what the model reads on every turn:
 
-| Variant | Tool and prompt contribution | Total |
+| Variant | Breakdown | Total |
 | --- | --- | ---: |
-| Lean `pi-deep-research-lean@0.4.1` | no recurring injection | **0** |
+| Lean `pi-deep-research-lean@0.4.1` | nothing always-on | **0** |
 | Upstream `pi-deep-research@0.4.1` | `web_search` (234) + `web_extract` (104) + `research_checkpoint` (438) | **776** |
 
-This saves **776 tokens (100.0%)**.
-Measured with Pi 1.3.0 in separate temporary processes with empty working directories and configuration. Built-in tools, skills, context files, session history, user messages, unrelated extensions, runtime UI, and slash commands are excluded; `before_agent_start` additions are included. Tokens are a fixed character-proxy estimate using `ceil(characters / 4)`, not provider tokenizer billing.
+<sub>Method: Pi 1.4.0, each variant measured in its own temporary process with an empty working directory and configuration. Package tools, package-provided skill descriptions and `before_agent_start` additions are counted; built-in tools, unrelated skills, context files, session history, user messages, other extensions, runtime UI and slash commands are not. Tokens are estimated as `ceil(characters / 4)`, not billed tokens.</sub>
 <!-- token-benchmark:benchmark:end -->
 
 ## Core Features

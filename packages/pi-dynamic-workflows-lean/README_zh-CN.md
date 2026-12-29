@@ -19,7 +19,7 @@
 | Lean `pi-dynamic-workflows-lean@3.17.0-lean.1` | 无常驻内容 | **0** |
 | 上游 `@quintinshaw/pi-dynamic-workflows@3.17.0` | `workflow` (1,454) + `workflow_control` (470) | **1,924** |
 
-<sub>测量方式：Pi 1.4.0，每个版本在独立的临时进程里测，工作目录和配置都是空的。不计内置工具、Skills、上下文文件、会话历史、用户消息、其他扩展、运行时 UI 和 Slash Commands；计入 `before_agent_start` 注入的内容。Token 按 `ceil(字符数 / 4)` 估算，不是实际计费值。</sub>
+<sub>测量方式：Pi 1.4.0，每个版本在独立的临时进程里测，工作目录和配置都是空的。计入包提供的工具、包自带的 skill 描述和 `before_agent_start` 注入的内容；不计内置工具、无关 Skills、上下文文件、会话历史、用户消息、其他扩展、运行时 UI 和 Slash Commands。Token 按 `ceil(字符数 / 4)` 估算，不是实际计费值。</sub>
 <!-- token-benchmark:benchmark:end -->
 
 ## 核心特性

@@ -1,7 +1,7 @@
 # pi-deep-research-lean（简体中文）
 
 <!-- token-benchmark:summary:start -->
-> **Token 基准：Lean 0，上游 `pi-deep-research@0.4.1` 776，减少 100.0%。**
+<p align="center"><img src="assets/chart.zh-CN.svg" alt="常驻上下文：上游 776 tokens，精简版 0，少 100.0%" width="800"></p>
 <!-- token-benchmark:summary:end -->
 > 更多精简扩展见 [my-lean-pi-setup 单体仓库](https://github.com/loxoron218/my-lean-pi-setup)
 
@@ -12,15 +12,14 @@
 ## 上下文占用基准
 
 <!-- token-benchmark:benchmark:start -->
-单独启用本扩展时，模型可见的常驻初始化上下文如下：
+只启用这一个扩展时，模型每轮都会读到的内容：
 
-| 版本 | 工具与 Prompt 构成 | 合计 |
+| 版本 | 构成 | 合计 |
 | --- | --- | ---: |
-| Lean `pi-deep-research-lean@0.4.1` | 无常驻注入 | **0** |
+| Lean `pi-deep-research-lean@0.4.1` | 无常驻内容 | **0** |
 | 上游 `pi-deep-research@0.4.1` | `web_search` (234) + `web_extract` (104) + `research_checkpoint` (438) | **776** |
 
-节省 **776 tokens（100.0%）**。
-测量环境为 Pi 1.3.0 的独立临时进程、空白工作目录与空白配置。排除内置工具、Skills、上下文文件、会话历史、用户消息、无关扩展、运行时 UI 与 Slash Commands；计入扩展的 `before_agent_start` 注入。Token 是按 `ceil(字符数 / 4)` 计算的固定字符代理估算，并非模型 tokenizer 实际计费值。
+<sub>测量方式：Pi 1.4.0，每个版本在独立的临时进程里测，工作目录和配置都是空的。计入包提供的工具、包自带的 skill 描述和 `before_agent_start` 注入的内容；不计内置工具、无关 Skills、上下文文件、会话历史、用户消息、其他扩展、运行时 UI 和 Slash Commands。Token 按 `ceil(字符数 / 4)` 估算，不是实际计费值。</sub>
 <!-- token-benchmark:benchmark:end -->
 
 ## 核心特性

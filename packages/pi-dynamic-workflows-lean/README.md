@@ -19,7 +19,7 @@ With only this extension enabled, what the model reads on every turn:
 | Lean `pi-dynamic-workflows-lean@3.17.0-lean.1` | nothing always-on | **0** |
 | Upstream `@quintinshaw/pi-dynamic-workflows@3.17.0` | `workflow` (1,454) + `workflow_control` (470) | **1,924** |
 
-<sub>Method: Pi 1.4.0, each variant measured in its own temporary process with an empty working directory and configuration. Built-in tools, skills, context files, session history, user messages, other extensions, runtime UI and slash commands are not counted; `before_agent_start` additions are. Tokens are estimated as `ceil(characters / 4)`, not billed tokens.</sub>
+<sub>Method: Pi 1.4.0, each variant measured in its own temporary process with an empty working directory and configuration. Package tools, package-provided skill descriptions and `before_agent_start` additions are counted; built-in tools, unrelated skills, context files, session history, user messages, other extensions, runtime UI and slash commands are not. Tokens are estimated as `ceil(characters / 4)`, not billed tokens.</sub>
 <!-- token-benchmark:benchmark:end -->
 
 ## Core Features
