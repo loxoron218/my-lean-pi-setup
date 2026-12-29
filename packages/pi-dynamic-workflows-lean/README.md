@@ -28,7 +28,7 @@ With only this extension enabled, what the model reads on every turn:
 * Dormant by default: both tools are published with `defaultActive: false` and `exposure: "deferred"`, so they stay out of the model prompt and codemode catalog until activation; dormant calls are blocked. Deferred exposure also lets Plan mode list them for explicit opt-in through `/plan tools` or `defaultPlanTools`.
 * Session arming: the configured workflow keyword (default `workflow` / `workflows`), `/workflows run`, built-in or saved workflow commands, an explicit resume, or `/effort` on a substantive message activates both tools. Management and settings commands alone stay dormant.
 * Armed for the rest of the session: after arming, both tools stay active through `turn_end` and upstream's one-turn keyword cleanup, while preserving unrelated active tools. A new session, `/new`, `/reload`, or shutdown resets to dormant.
-* Hidden skills on demand: `workflow-authoring` and `workflow-patterns` ship with `disable-model-invocation: true`; while armed, a compact system-prompt pointer gives their installed `SKILL.md` paths. Explicit `/skill:workflow-authoring` and `/skill:workflow-patterns` invocation still works.
+* Hidden skills on demand: `workflow-authoring` and `workflow-patterns` ship with `disable-model-invocation: true`; while armed, a compact system-prompt pointer gives their installed `SKILL.md` paths. Explicit `/skill:workflow-authoring` and `/skill:workflow-patterns` invocation still works. `workflow-patterns` points directly to `../workflow-authoring/SKILL.md` instead of relying on another hidden skill being discovered.
 
 ## Installation
 

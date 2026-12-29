@@ -194,7 +194,11 @@ describe("registration and scheduling", () => {
     for (const skillDir of manifest.pi.skills) {
       const text = await readFile(join(packageRoot, skillDir, "SKILL.md"), "utf8");
       assert.match(text, /^---[\s\S]*\ndisable-model-invocation: true\n/);
+      assert.equal(text.includes("/skill:"), false);
     }
+    const patterns = await readFile(join(packageRoot, "skills/workflow-patterns/SKILL.md"), "utf8");
+    assert.match(patterns, /read `\.\.\/workflow-authoring\/SKILL\.md`/);
+    assert.equal(/see the workflow-authoring skill/i.test(patterns), false);
     const authoring = await readdir(join(packageRoot, "skills/workflow-authoring"));
     assert.ok(authoring.includes("examples"));
     assert.ok(authoring.includes("references"));

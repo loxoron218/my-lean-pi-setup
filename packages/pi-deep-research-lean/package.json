@@ -15,7 +15,6 @@
     "README.md",
     "LICENSE",
     "pi-deep-research/",
-    "prompts/",
     "references/"
   ],
   "homepage": "https://github.com/loxoron218/my-lean-pi-setup/tree/main/packages/pi-deep-research-lean",
@@ -30,9 +29,6 @@
   "pi": {
     "extensions": [
       "./index.ts"
-    ],
-    "prompts": [
-      "./prompts"
     ],
     "skills": [
       "./pi-deep-research"

@@ -1,6 +1,6 @@
 ---
 name: workflow-patterns
-description: Argument shapes for the 5 built-in workflow patterns — deep-research, adversarial-review, code-review, multi-perspective, codebase-audit — runnable via the `workflow` tool's `name` input, without slash-command syntax. Use for requests like "research X", "fact-check/adversarially review this", "review this diff/PR", "analyze from multiple perspectives", or "audit the codebase for Y". Not for authoring a new workflow script — see workflow-authoring.
+description: Argument shapes for the 5 built-in workflow patterns — deep-research, adversarial-review, code-review, multi-perspective, codebase-audit — runnable via the `workflow` tool's `name` input, without slash-command syntax. Use for requests like "research X", "fact-check/adversarially review this", "review this diff/PR", "analyze from multiple perspectives", or "audit the codebase for Y". Not for authoring a new workflow script — read `../workflow-authoring/SKILL.md`.
 disable-model-invocation: true
 metadata:
   version: "3.7.0"
@@ -49,4 +49,4 @@ all still apply.
 ## Writing a new workflow instead
 
 If the request doesn't fit one of these 5 shapes, author a script with
-`script` as usual — see the workflow-authoring skill.
+`script` as usual — read `../workflow-authoring/SKILL.md`.

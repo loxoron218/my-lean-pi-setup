@@ -28,8 +28,8 @@
 * 三工具合一：`op: search` 找来源，`op: extract` 全文读取页面，`op: checkpoint` 提交进度换取继续/放行 verdict。payload 无歧义时自动推断 `op`。
 * 完整 schema 按需获取：`op: help` 返回三个上游工具的完整描述与参数 schema。
 * 罕用选项仍然可用：`search_depth` / 域名过滤（search）、`contradictions` / `gaps`（checkpoint）通过 JSON 字符串 `options` 字段传递，常用字段保持类型化。
-* 工具列表稳定：上游工具永不注册，active 工具集永不改动，prompt 缓存不受影响。
-* 同样的工作流资产：`pi-deep-research` skill、`/research` 命令与报告模板一并提供，仅适配了工具名引用（`research_checkpoint` → `research` op `checkpoint`）。
+* 一个命令入口，无常驻模板：`/research [quick|standard|deep|exhaustive] <topic>` 是扩展命令（不是 Pi prompt template，因此不会出现在已加载 prompt-template 列表中）。处理函数会激活工具、等待空闲，然后让 Pi core 展开隐藏的 `/skill:pi-deep-research` 命令。直接输入该隐藏 skill 命令也会在 input 时激活工具。
+* 同样的工作流资产：`pi-deep-research` skill（不参与模型自动调用，仍可通过 `/skill:pi-deep-research` 显式使用）、`/research` 扩展命令与报告模板一并提供，仅适配了工具名引用（`research_checkpoint` → `research` op `checkpoint`）。
 
 ## 安装
 
@@ -41,7 +41,7 @@ pi install npm:pi-deep-research-lean
 
 ## 用法
 
-模型只与一个工具交互：
+运行 `/research [quick|standard|deep|exhaustive] <topic>`（或直接输入 `/skill:pi-deep-research <topic>`）。首次显式调用会为当前会话激活 `research` 工具；随后隐藏 skill 正文会驱动同一个工具：
 
 ```text
 research

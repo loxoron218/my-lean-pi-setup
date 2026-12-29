@@ -28,7 +28,7 @@
 * 默认休眠：两个工具以 `defaultActive: false` 和 `exposure: "deferred"` 发布，激活前既不出现在模型提示词中，也不出现在 codemode 目录中；休眠期间的调用会被拦截。deferred exposure 还让 Plan mode 能通过 `/plan tools` 或 `defaultPlanTools` 显式勾选它们。
 * 按会话激活：配置的工作流关键词（默认 `workflow` / `workflows`）、`/workflows run`、内置或已保存工作流命令、显式恢复，以及带实质内容的 `/effort` 消息会同时激活两个工具；单纯的管理与设置命令保持休眠。
 * 激活后保持到会话结束：激活后两个工具会跨过 `turn_end` 和上游的一次性关键词清理持续可用，并保留无关的 active 工具。新会话、`/new`、`/reload` 或关闭时恢复休眠。
-* 按需读取隐藏 skill：`workflow-authoring` 与 `workflow-patterns` 带 `disable-model-invocation: true`；激活期间通过一段简短系统提示词指针给出已安装的 `SKILL.md` 路径。显式 `/skill:workflow-authoring` 与 `/skill:workflow-patterns` 仍可使用。
+* 按需读取隐藏 skill：`workflow-authoring` 与 `workflow-patterns` 带 `disable-model-invocation: true`；激活期间通过一段简短系统提示词指针给出已安装的 `SKILL.md` 路径。显式 `/skill:workflow-authoring` 与 `/skill:workflow-patterns` 仍可使用。`workflow-patterns` 直接指向 `../workflow-authoring/SKILL.md`，不依赖模型自动发现另一个隐藏 skill。
 
 ## 安装
 

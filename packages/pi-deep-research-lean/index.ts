@@ -66,18 +66,16 @@ const FACADE_PARAMETERS = {
 const FACADE_DESCRIPTION =
   "Research the web: find sources (op search), read page content (op extract), or submit progress for a CONTINUE/PROCEED verdict (op checkpoint). Obey the verdict before reporting. Use op help for full schemas.";
 
-// Matches a /research slash-command invocation and nothing else.
-function isResearchCommand(text: string): boolean {
-  return /^\/research(?=\s|$)/.test(text.trim());
+// Matches an explicit invocation of the hidden skill command.
+function isResearchSkillCommand(text: string): boolean {
+  return /^\/skill:pi-deep-research(?=\s|$)/.test(text.trim());
 }
 
-// Rewrites a /research invocation into the hidden skill's explicit command so
-// Pi core expands the skill body itself (no paths to guess, zero startup cost).
-// Returns undefined for anything that is not a /research invocation.
-export function buildResearchCommand(text: string): string | undefined {
-  if (!isResearchCommand(text)) return undefined;
-  const args = text.slice("/research".length).trim();
-  return args ? `/skill:pi-deep-research ${args}` : "/skill:pi-deep-research";
+// Builds the explicit hidden-skill command for Pi core to expand itself (no
+// paths to guess, zero startup cost).
+export function buildResearchSkillMessage(args: string): string {
+  const trimmed = args.trim();
+  return trimmed ? `/skill:pi-deep-research ${trimmed}` : "/skill:pi-deep-research";
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -270,15 +268,26 @@ async function activate(pi: ExtensionAPI) {
       ),
   };
   pi.registerTool(facade);
-  // Invoked only via /research (or explicitly via /skill:pi-deep-research):
-  // reveal the tool and rewrite the input to the skill command, which Pi
-  // expands using its own skill path. Anything else passes through untouched.
-  pi.on("input", (event): { action: "transform"; text: string } | undefined => {
-    const command = buildResearchCommand(event.text);
-    if (command === undefined) return undefined;
+  const revealResearch = () => {
     const active = pi.getActiveTools();
     if (!active.includes("research")) pi.setActiveTools([...active, "research"]);
-    return { action: "transform", text: command };
+  };
+  // /research is a real extension command, so it never enters the input-hook
+  // prompt-template path and leaves no startup prompt-template resource.
+  pi.registerCommand("research", {
+    description: "Deep web research: /research [quick|standard|deep|exhaustive] <topic>",
+    handler: async (args, ctx) => {
+      revealResearch();
+      await ctx.waitForIdle();
+      await pi.sendUserMessage(buildResearchSkillMessage(args), { expandPromptTemplates: true });
+    },
+  });
+  // Explicitly typing /skill:pi-deep-research also reveals the tool. The text
+  // passes through untouched so Pi expands the hidden skill itself. Anything
+  // else passes through untouched.
+  pi.on("input", (event) => {
+    if (isResearchSkillCommand(event.text)) revealResearch();
+    return undefined;
   });
 }
 

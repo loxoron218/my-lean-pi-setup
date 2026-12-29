@@ -28,8 +28,8 @@ With only this extension enabled, what the model reads on every turn:
 * One tool instead of three: `op: search` finds sources, `op: extract` reads a page in full, `op: checkpoint` submits progress for a verdict. The `op` is inferred from the payload when unambiguous.
 * Full schemas on demand: `op: help` returns all three complete upstream descriptions and parameter schemas.
 * Rare options stay available: `search_depth` / domain filters (search) and `contradictions` / `gaps` (checkpoint) pass through as a JSON-string `options` field; common fields stay typed.
-* Stable tool list: Upstream tools are never registered and the active tool set is never changed, so prompt caching stays intact.
-* Same workflow assets: the `pi-deep-research` skill, the `/research` command, and the report template ship with only tool-name references adapted (`research_checkpoint` → `research` op `checkpoint`).
+* One command entry point, no prompt template: `/research [quick|standard|deep|exhaustive] <topic>` is an extension command (not a Pi prompt template, so nothing appears in the loaded prompt-template listing). Its handler reveals the tool, waits for idle, and lets Pi core expand the hidden `/skill:pi-deep-research` command. Typing that hidden skill command directly also reveals the tool on input.
+* Same workflow assets: the `pi-deep-research` skill (hidden from model invocation, still reachable via `/skill:pi-deep-research`), the `/research` extension command, and the report template ship with only tool-name references adapted (`research_checkpoint` → `research` op `checkpoint`).
 
 ## Installation
 
@@ -41,7 +41,7 @@ Do not load this alongside another `pi-deep-research` wrapper to avoid registeri
 
 ## Usage
 
-The model interacts with a single tool:
+Run `/research [quick|standard|deep|exhaustive] <topic>` (or type `/skill:pi-deep-research <topic>` directly). The first explicit invocation reveals the `research` tool for the current session; the hidden skill body then drives the same tool:
 
 ```text
 research

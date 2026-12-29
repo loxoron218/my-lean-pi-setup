@@ -1,9 +1,10 @@
 import assert from "node:assert/strict";
+import { access, readFile } from "node:fs/promises";
 import { describe, it } from "node:test";
 import { createJiti } from "jiti";
 
 const jiti = createJiti(import.meta.url);
-const { default: activateExtension, buildResearchParams, buildResearchCommand, UPSTREAM_VERSION } =
+const { default: activateExtension, buildResearchParams, buildResearchSkillMessage, UPSTREAM_VERSION } =
   await jiti.import("../index.ts");
 
 const SEARCH_TOOL = "web_search";
@@ -11,7 +12,8 @@ const EXTRACT_TOOL = "web_extract";
 const CHECKPOINT_TOOL = "research_checkpoint";
 
 function stubPi(activeTools = []) {
-  const calls = { tools: [], commands: [], activeSet: [], handlers: [] };
+  const calls = { tools: [], commands: [], activeSet: [], handlers: [], messages: [], waits: 0 };
+  let active = [...activeTools];
   const noop = () => undefined;
   const pi = new Proxy(
     {},
@@ -22,12 +24,13 @@ function stubPi(activeTools = []) {
             calls.tools.push(tool);
           };
         if (p === "registerCommand")
-          return (name) => {
-            calls.commands.push(name);
+          return (name, command) => {
+            calls.commands.push({ name, ...command });
           };
         if (p === "setActiveTools")
           return (names) => {
             calls.activeSet.push(names);
+            active = [...names];
           };
         if (p === "on")
           return (event, handler) => {
@@ -35,7 +38,11 @@ function stubPi(activeTools = []) {
             return noop;
           };
         if (p === "getAllTools") return () => [];
-        if (p === "getActiveTools") return () => [...activeTools];
+        if (p === "getActiveTools") return () => [...active];
+        if (p === "sendUserMessage")
+          return (text, options) => {
+            calls.messages.push({ text, options });
+          };
         if (p === "events") return { on: noop };
         if (p === "ui") return { notify: noop };
         if (p === "then") return undefined;
@@ -44,6 +51,14 @@ function stubPi(activeTools = []) {
     },
   );
   return { pi, calls };
+}
+
+function commandContext(calls) {
+  return {
+    async waitForIdle() {
+      calls.waits += 1;
+    },
+  };
 }
 
 async function activate() {
@@ -98,36 +113,77 @@ describe("activation", () => {
 });
 
 describe("on-demand visibility", () => {
-  it("reveals the tool and rewrites /research to the skill command", async () => {
+  it("registers /research as an extension command without a prompt template", async () => {
+    const { calls } = await activate();
+    assert.deepEqual(
+      calls.commands.map((command) => command.name),
+      ["research"],
+    );
+    const manifest = JSON.parse(await readFile(new URL("../package.json", import.meta.url), "utf8"));
+    assert.equal(manifest.pi.prompts, undefined);
+    assert.equal(manifest.files.some((file) => file.startsWith("prompts")), false);
+    await assert.rejects(access(new URL("../prompts/research.md", import.meta.url)));
+  });
+
+  it("reveals the tool and sends the hidden skill command from /research", async () => {
+    const { pi, calls } = stubPi();
+    await activateExtension(pi);
+    const command = calls.commands.find((entry) => entry.name === "research");
+    assert.match(command.description, /quick\|standard\|deep\|exhaustive/);
+    await command.handler("deep quantum batteries", commandContext(calls));
+    assert.deepEqual(calls.activeSet, [["research"]]);
+    assert.equal(calls.waits, 1);
+    assert.deepEqual(calls.messages, [
+      {
+        text: "/skill:pi-deep-research deep quantum batteries",
+        options: { expandPromptTemplates: true },
+      },
+    ]);
+    // Already active: no redundant change, still sends the skill command.
+    const { pi: pi2, calls: calls2 } = stubPi(["read", "research"]);
+    await activateExtension(pi2);
+    await calls2.commands.find((entry) => entry.name === "research").handler("  ", commandContext(calls2));
+    assert.deepEqual(calls2.activeSet, []);
+    assert.deepEqual(calls2.messages, [
+      { text: "/skill:pi-deep-research", options: { expandPromptTemplates: true } },
+    ]);
+  });
+
+  it("buildResearchSkillMessage trims args and omits trailing space", () => {
+    assert.equal(buildResearchSkillMessage(" deep quantum "), "/skill:pi-deep-research deep quantum");
+    assert.equal(buildResearchSkillMessage("  "), "/skill:pi-deep-research");
+  });
+
+  it("reveals the tool on explicit /skill:pi-deep-research without rewriting input", async () => {
     const { pi, calls } = stubPi();
     await activateExtension(pi);
     const inputHandler = calls.handlers.find(([event]) => event === "input")[1];
-    const result = await inputHandler({ text: "/research deep quantum batteries" }, {});
+    const result = await inputHandler({ text: "/skill:pi-deep-research quick topic" }, {});
+    assert.equal(result, undefined);
     assert.deepEqual(calls.activeSet, [["research"]]);
-    assert.deepEqual(result, { action: "transform", text: "/skill:pi-deep-research deep quantum batteries" });
-    // Already active: no redundant change, still rewrites.
     const { pi: pi2, calls: calls2 } = stubPi(["read", "research"]);
     await activateExtension(pi2);
-    const result2 = await calls2.handlers.find(([event]) => event === "input")[1]({ text: "/research" }, {});
+    const result2 = await calls2.handlers.find(([event]) => event === "input")[1](
+      { text: "/skill:pi-deep-research" },
+      {},
+    );
+    assert.equal(result2, undefined);
     assert.deepEqual(calls2.activeSet, []);
-    assert.deepEqual(result2, { action: "transform", text: "/skill:pi-deep-research" });
-  });
-
-  it("buildResearchCommand only fires on /research invocations", () => {
-    assert.equal(buildResearchCommand("/research deep quantum"), "/skill:pi-deep-research deep quantum");
-    assert.equal(buildResearchCommand("/research"), "/skill:pi-deep-research");
-    assert.equal(buildResearchCommand("/plan"), undefined);
-    assert.equal(buildResearchCommand("research this topic for me"), undefined);
-    assert.equal(buildResearchCommand("/researcher"), undefined);
   });
 
   it("leaves other input alone", async () => {
     const { pi, calls } = stubPi();
     await activateExtension(pi);
     const inputHandler = calls.handlers.find(([event]) => event === "input")[1];
-    assert.equal(await inputHandler({ text: "/plan" }, {}), undefined);
-    assert.equal(await inputHandler({ text: "research this topic for me" }, {}), undefined);
-    assert.equal(await inputHandler({ text: "/researcher" }, {}), undefined);
+    for (const text of [
+      "/plan",
+      "/research deep quantum",
+      "research this topic for me",
+      "/researcher",
+      "/skill:pi-deep-research-extra",
+    ]) {
+      assert.equal(await inputHandler({ text }, {}), undefined);
+    }
     assert.deepEqual(calls.activeSet, []);
   });
 });

@@ -14,7 +14,7 @@ Upstream: [`@quintinshaw/pi-dynamic-workflows`](https://github.com/QuintinShaw/p
 
 ## Shipped skills (copied upstream assets)
 
-- `skills/workflow-authoring/` and `skills/workflow-patterns/` are verbatim copies of the upstream `skills/` directories. The only adaptation is `disable-model-invocation: true` in each `SKILL.md` frontmatter, keeping their descriptions out of the startup prompt while explicit `/skill:...` invocation still works. While armed, the wrapper adds the compact path pointer described above.
+- `skills/workflow-authoring/` and `skills/workflow-patterns/` are copies of the upstream `skills/` directories. The adaptations are `disable-model-invocation: true` in each `SKILL.md` frontmatter (keeping their descriptions out of the startup prompt while explicit `/skill:...` invocation still works) and replacing `workflow-patterns`'s "see the workflow-authoring skill" references with direct `../workflow-authoring/SKILL.md` file reads, since a hidden skill cannot invoke another hidden skill through the model catalog. While armed, the wrapper adds the compact path pointer described above.
 - The package manifest exposes both directories via `pi.skills`.
 
 ## Upstream integration points
@@ -26,7 +26,7 @@ Upstream: [`@quintinshaw/pi-dynamic-workflows`](https://github.com/QuintinShaw/p
 
 1. Bump `version` and the pinned `dependencies` entry together; keep them equal (first lean release per upstream).
 2. Re-check upstream tool registration, lifecycle hooks, and every user action that adds `workflow` or `workflow_control`; update the activation tests if a new user path or management path appears.
-3. Re-copy `skills/workflow-authoring/` and `skills/workflow-patterns/` from the pinned tarball and re-apply only `disable-model-invocation: true` in each `SKILL.md`.
+3. Re-copy `skills/workflow-authoring/` and `skills/workflow-patterns/` from the pinned tarball and re-apply only `disable-model-invocation: true` in each `SKILL.md` plus the direct `../workflow-authoring/SKILL.md` file reference in `workflow-patterns`.
 4. Re-check upstream `extensions/workflow.ts` for changes to host capture/renderer setup and mirror them in `index.ts`.
 5. Run `npm run check` here, then `npm run benchmark` in `../../my-lean-pi-setup` to refresh `benchmarks/results.json` and all README blocks.
 6. Update the Versions sections in both READMEs.
