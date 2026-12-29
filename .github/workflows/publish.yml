@@ -35,8 +35,7 @@ jobs:
 
       - name: Assert tag matches packages/<pkg>/package.json
         run: |
-          PKG="${{ steps.tag.outputs.
-          pkg }}"
+          PKG="${{ steps.tag.outputs.pkg }}"
           VER="${{ steps.tag.outputs.ver }}"
           MANIFEST="packages/$PKG/package.json"
           test -f "$MANIFEST" || { echo "No such package: $MANIFEST"; exit 1; }
@@ -55,5 +54,8 @@ jobs:
       - run: npm run check --prefix packages/${{ steps.tag.outputs.pkg }}
       - run: npm pack --dry-run
         working-directory: packages/${{ steps.tag.outputs.pkg }}
-      - run: npm publish --provenance --access public
+      # -lean.N versions are semver prereleases, which npm only publishes with
+      # an explicit dist-tag. Keep `latest` so unversioned installs resolve to
+      # the current lean release.
+      - run: npm publish --provenance --access public --tag latest
         working-directory: packages/${{ steps.tag.outputs.pkg }}
