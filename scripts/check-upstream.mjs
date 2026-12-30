@@ -1,24 +1,3 @@
-// Daily upstream tracker for the lean wrappers.
-//
-// Each lean package pins its upstream extension to an exact version and keeps
-// its own `version` on that pin: either exactly equal (`0.7.2`) or the pin
-// plus a `-lean.N` publish suffix (`0.7.2-lean.0`). The suffix exists only
-// because npm permanently reserves version numbers that were published and
-// then unpublished; fresh pins always publish (and sync) as plain numbers.
-// This script is the single source of truth for that mapping (see UPSTREAMS) and is run once per day by
-// `.github/workflows/upstream-sync.yml`.
-//
-//   node scripts/check-upstream.mjs report [--json]  # human table (default) or JSON
-//   node scripts/check-upstream.mjs check            # report; exit 1 when a pin fell behind
-//   node scripts/check-upstream.mjs apply            # bump version + pin in package.json (no install)
-//
-// `apply` only edits the two version strings in place so each package keeps
-// its own package.json formatting. The caller is responsible for running
-// `npm install --prefix packages/<dir>` afterwards to refresh the lockfile
-// and node_modules (that step is what actually fetches the upstream code),
-// then `npm run check --prefix packages/<dir>`. A failing check after a bump
-// is expected when upstream changed commands/tools/descriptions: the lean
-// adapter needs a manual sync per the package's MAINTENANCE.md.
 import { execFile } from "node:child_process";
 import { readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
@@ -29,10 +8,6 @@ const execFileAsync = promisify(execFile);
 const scriptDir = path.dirname(fileURLToPath(import.meta.url));
 const setupRoot = path.dirname(scriptDir);
 
-// Lean directory -> upstream npm specifier + which package.json field holds
-// the pin. pi-system-prompt-lean tracks Pi itself, so its upstream lives in
-// devDependencies; everything else pins via dependencies.
-// Adding a package: append one row here (and to the CI matrix in check.yml).
 export const UPSTREAMS = [
 	{ directory: "pi-context-view-lean", upstream: "pi-context-view", field: "dependencies" },
 	{ directory: "pi-deep-research-lean", upstream: "pi-deep-research", field: "dependencies" },
@@ -46,8 +21,6 @@ export const UPSTREAMS = [
 	{ directory: "ponytail-lean", upstream: "@dietrichgebert/ponytail", field: "dependencies" },
 ];
 
-// Vendored GitHub snapshots cannot be tracked through npm. They are listed so
-// every package directory is accounted for; refresh steps live in the package.
 export const MANUAL_UPSTREAMS = [
 	{
 		directory: "pi-mattpocock-skills-lean",
@@ -120,9 +93,6 @@ function replaceOnce(text, label, pattern, replacement) {
 }
 
 export function bumpManifestText(raw, { directory, upstream, pinned, latest }) {
-	// The lean version may carry a `-lean.N` publish suffix; consume it so a
-	// sync bump lands on the plain new pin instead of `latest-lean.N`.
-	// Capture the colon whitespace so each package keeps its own formatting.
 	const withVersion = replaceOnce(
 		raw,
 		`"version" pin in ${directory}`,

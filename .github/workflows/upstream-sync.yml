@@ -1,21 +1,8 @@
 name: upstream-sync
 
-# Fetch each pinned upstream from the npm registry once per day and open one
-# PR bumping the pins that fell behind. The PR's `check` run tells whether the
-# bump is trivial (green) or the lean adapter needs a manual sync (red): follow
-# the package's MAINTENANCE.md and the "Keeping up with upstream" prompt in
-# docs/make-your-own-lean.md, then run `npm run check` and `npm run benchmark`.
-#
-# A green sync (every bumped package PASS, manifests-only diff) is merged
-# automatically with RELEASE_TOKEN so check/auto-tag/publish still fire;
-# anything else stays open for a human.
-#
-# This workflow bumps the lean `version` together with the pin (repo
-# convention: they stay equal) and validates each bumped package.
-
 on:
   schedule:
-    - cron: "0 6 * * *" # daily 06:00 UTC
+    - cron: "0 6 * * *"
   workflow_dispatch:
     inputs:
       dry_run:
@@ -24,7 +11,7 @@ on:
         default: false
 
 permissions:
-  contents: write
+  contents: read
   pull-requests: write
 
 concurrency:
@@ -34,8 +21,12 @@ concurrency:
 jobs:
   sync:
     runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ secrets.RELEASE_TOKEN }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          token: ${{ secrets.RELEASE_TOKEN }}
       - uses: actions/setup-node@v4
         with:
           node-version: 22
@@ -54,13 +45,9 @@ jobs:
           node scripts/check-upstream.mjs apply
           : > /tmp/upstream-checks.txt
           for dir in $(node -p "JSON.parse(require('fs').readFileSync('/tmp/upstream.json','utf8')).filter((r) => r.outdated).map((r) => r.directory).join('\n')"); do
-            # Fetches the new upstream code, refreshes package-lock.json, then validates.
-            # An install failure (e.g. upstream raised a peer requirement beyond our
-            # devDependency pin) is a manual adapter sync, not a workflow crash.
             if npm install --prefix "packages/$dir" && npm run check --prefix "packages/$dir"; then
               echo "$dir: PASS" >> /tmp/upstream-checks.txt
             else
-              # Expected when upstream changed its surface: tests pin it on purpose.
               echo "$dir: FAIL (adapter/devDependencies need manual sync, see MAINTENANCE.md)" >> /tmp/upstream-checks.txt
             fi
           done
@@ -80,7 +67,21 @@ jobs:
           fi
           git -c user.name="github-actions[bot]" -c user.email="github-actions[bot]@users.noreply.github.com" \
             commit -m "chore: sync upstream pins $(date +%F)"
-          git push -u origin "$branch" --force-with-lease
+          for attempt in 1 2 3; do
+            remote_sha="$(git ls-remote --heads origin "refs/heads/$branch" | cut -f1)"
+            lease=()
+            if [ -n "$remote_sha" ]; then
+              lease=(--force-with-lease="refs/heads/$branch:$remote_sha")
+            fi
+            if git push -u origin "$branch" "${lease[@]}"; then
+              break
+            fi
+            if [ "$attempt" -eq 3 ]; then
+              exit 1
+            fi
+            echo "Push failed (attempt $attempt); retrying..."
+            sleep $((attempt * 2))
+          done
           if [ -n "$(gh pr list --head "$branch" --state open --json number --jq '.[].number')" ]; then
             echo "Update PR already open; pushed new commits."
             exit 0
@@ -112,19 +113,12 @@ jobs:
           fi
 
       - name: Auto-merge if green
-        # Merges only this run's dated-branch PR, and only when the run itself
-        # proved the bump trivial. Anything else exits quietly with the PR
-        # left open for a human; a failed merge exits loud instead.
         if: steps.check.outputs.outdated == 'true'
-        env:
-          GH_TOKEN: ${{ secrets.RELEASE_TOKEN }}
         run: |
-          test -n "$GH_TOKEN" || { echo "::error::RELEASE_TOKEN secret is missing. Create a fine-grained PAT (Contents read + write) and store it as RELEASE_TOKEN."; exit 1; }
           branch="automation/upstream-sync-$(date +%F)"
           pr="$(gh pr list --head "$branch" --state open --json number --jq '.[0].number')"
           if [ -z "$pr" ] || [ "$pr" = "null" ]; then echo "No open PR for $branch."; exit 0; fi
           [ "$(gh pr view "$pr" --json state --jq .state)" = "OPEN" ] || exit 0
-          # Merge only what this run validated.
           [ "$(gh pr view "$pr" --json headRefOid --jq .headRefOid)" = "$(git rev-parse HEAD)" ] \
             || { echo "PR #$pr head differs from this run; leaving open."; exit 0; }
           [ -f /tmp/upstream-checks.txt ] || { echo "No per-package results; leaving PR #$pr open."; exit 0; }
@@ -133,7 +127,4 @@ jobs:
           bad="$(gh pr view "$pr" --json files --jq '.files[].path' | grep -vE '^packages/[^/]+/(package\.json|package-lock\.json)$' || true)"
           [ -n "$bad" ] && { echo "Non-manifest files changed; leaving PR #$pr open:"; echo "$bad"; exit 0; }
           if [ "${{ inputs.dry_run }}" = "true" ]; then echo "dry_run: would merge PR #$pr."; exit 0; fi
-          # PAT, not GITHUB_TOKEN: pushes from GITHUB_TOKEN start no new
-          # workflow runs, which would silently skip check/auto-tag/publish.
-          # Rebase puts the PR's actual commits on main instead of a merge commit.
           gh pr merge "$pr" --rebase

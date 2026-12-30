@@ -1,13 +1,10 @@
 name: publish
 
-# Manual first publish must already have claimed each unscoped name on npm.
-# Afterwards, pushing a tag like `pi-zentui-lean@0.32.0` publishes only that
-# package via npm trusted publishing (OIDC) with provenance. No tokens.
-
 on:
   push:
     tags:
       - "*@*.*.*"
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -49,13 +46,27 @@ jobs:
           node-version: 22
           registry-url: https://registry.npmjs.org
 
+      - name: Skip if already published
+        id: published
+        run: |
+          PKG="${{ steps.tag.outputs.pkg }}"
+          VER="${{ steps.tag.outputs.ver }}"
+          if npm view "$PKG@$VER" version >/dev/null 2>&1; then
+            echo "published=true" >> "$GITHUB_OUTPUT"
+            echo "$PKG@$VER is already published; skipping."
+          else
+            echo "published=false" >> "$GITHUB_OUTPUT"
+          fi
+
       - run: npm install -g npm@latest
+        if: steps.published.outputs.published != 'true'
       - run: npm ci --prefix packages/${{ steps.tag.outputs.pkg }}
+        if: steps.published.outputs.published != 'true'
       - run: npm run check --prefix packages/${{ steps.tag.outputs.pkg }}
+        if: steps.published.outputs.published != 'true'
       - run: npm pack --dry-run
+        if: steps.published.outputs.published != 'true'
         working-directory: packages/${{ steps.tag.outputs.pkg }}
-      # -lean.N versions are semver prereleases, which npm only publishes with
-      # an explicit dist-tag. Keep `latest` so unversioned installs resolve to
-      # the current lean release.
       - run: npm publish --provenance --access public --tag latest
+        if: steps.published.outputs.published != 'true'
         working-directory: packages/${{ steps.tag.outputs.pkg }}
