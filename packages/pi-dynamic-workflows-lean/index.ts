@@ -19,7 +19,6 @@ const PROMPT_SECTION = "pi_dynamic_workflows_lean_skills";
 
 type AnyTool = ToolDefinition<any, any, any>;
 type EventHandler = (...args: any[]) => unknown;
-type EffortLevel = "off" | "high" | "ultra";
 type UpstreamExtension = {
   installHostCreateAgentSession: (createAgentSession: unknown, host: unknown) => void;
   installHostSessionCapture: (AgentSession: unknown) => void;
@@ -27,39 +26,17 @@ type UpstreamExtension = {
   default: (pi: ExtensionAPI, renderer?: unknown) => unknown;
 };
 
-const RUN_EFFORT_ALIASES: Record<string, EffortLevel> = {
-  ultra: "ultra",
+const RUN_EFFORT_ALIASES: Record<string, string> = {
   exhaustive: "ultra",
-  high: "high",
   thorough: "high",
-  off: "off",
   standard: "off",
 };
 
-function parseRunEffort(args: string): { level: EffortLevel; prompt: string } | undefined {
-  const match = /^run\s+(\S+)(?:\s+([\s\S]*))?$/i.exec(args.trim());
-  if (!match) return undefined;
-  const level = RUN_EFFORT_ALIASES[match[1].toLowerCase()];
-  if (!level) return undefined;
-  return { level, prompt: (match[2] ?? "").trim() };
-}
-
-function replaceEffortDirective(
-  content: string,
-  level: EffortLevel,
-  effortDirective: (level: string) => string | undefined,
-): string {
-  let base = content;
-  for (const existing of ["high", "ultra"] as const) {
-    const directive = effortDirective(existing);
-    const suffix = directive ? `\n\n${directive}` : "";
-    if (suffix && base.endsWith(suffix)) {
-      base = base.slice(0, -suffix.length);
-      break;
-    }
-  }
-  const directive = effortDirective(level);
-  return directive ? `${base}\n\n${directive}` : base;
+function rewriteRunEffortAlias(args: string): string {
+  const match = /^(\s*run\s+)(\S+)([\s\S]*)$/i.exec(args);
+  if (!match) return args;
+  const canonical = RUN_EFFORT_ALIASES[match[2].toLowerCase()];
+  return canonical ? `${match[1]}${canonical}${match[3]}` : args;
 }
 
 const SKILL_POINTER = [
@@ -89,13 +66,9 @@ async function activate(pi: ExtensionAPI): Promise<void> {
   const upstream = (await import(
     pathToFileURL(join(dirname(upstreamMain), "pi-extension.js")).href
   )) as UpstreamExtension;
-  const upstreamEffort = (await import(
-    pathToFileURL(join(dirname(upstreamMain), "effort-command.js")).href
-  )) as { effortDirective: (level: string) => string | undefined };
 
   let armed = false;
   let lifecycleDepth = 0;
-  let commandEffort: EffortLevel | undefined;
   const tools = new Map<string, AnyTool>();
 
   const getHostActiveTools = (): string[] => pi.getActiveTools();
@@ -196,41 +169,10 @@ async function activate(pi: ExtensionAPI): Promise<void> {
           }
           target.registerCommand(name, {
             ...command,
-            async handler(args: string, ctx: any) {
-              const parsed = parseRunEffort(args);
-              if (!parsed) return command.handler(args, ctx);
-              if (!parsed.prompt) {
-                ctx.ui.notify(
-                  "Usage: /workflows run [off|high|ultra] <prompt> — force a dynamic workflow from the prompt",
-                  "warning",
-                );
-                return;
-              }
-              commandEffort = parsed.level;
-              try {
-                return await command.handler(`run ${parsed.prompt}`, ctx);
-              } finally {
-                commandEffort = undefined;
-              }
+            handler(args: string, ctx: any) {
+              return command.handler(rewriteRunEffortAlias(args), ctx);
             },
           });
-        };
-      }
-      if (prop === "sendMessage") {
-        return (message: any, options?: any) => {
-          if (
-            commandEffort !== undefined &&
-            message?.customType === "workflow-run" &&
-            typeof message.content === "string"
-          ) {
-            const content = replaceEffortDirective(
-              message.content,
-              commandEffort,
-              upstreamEffort.effortDirective,
-            );
-            return target.sendMessage({ ...message, content }, options);
-          }
-          return target.sendMessage(message, options);
         };
       }
       if (prop === "on") {

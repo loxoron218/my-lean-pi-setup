@@ -1,6 +1,6 @@
 # Maintenance
 
-Upstream: [`@quintinshaw/pi-dynamic-workflows`](https://github.com/QuintinShaw/pi-dynamic-workflows), pinned to `3.17.0` in `dependencies` (exact pin; the setup benchmark test enforces it).
+Upstream: [`@quintinshaw/pi-dynamic-workflows`](https://github.com/QuintinShaw/pi-dynamic-workflows), pinned to `3.19.1` in `dependencies` (exact pin; the setup benchmark test enforces it).
 
 ## What the wrapper does
 
@@ -10,7 +10,7 @@ Upstream: [`@quintinshaw/pi-dynamic-workflows`](https://github.com/QuintinShaw/p
 - Once armed, `setActiveTools` unions both workflow tools, so upstream's one-turn keyword cleanup (`turn_end`) cannot hide `workflow` and a resumed/later workflow can still use `workflow_control`. Unrelated active tools are preserved. `session_start`, `session_shutdown`, and the wrappers' `before_agent_start` gate reset or enforce the dormant state; dormant host-added workflow tools are stripped at the next model request.
 - Registers its own lifecycle hooks before upstream so reset runs first and upstream's startup/shutdown callbacks are wrapped while suppressed.
 - Adds a compact `before_agent_start` section only while armed, pointing the model to the installed `SKILL.md` paths; if the host lacks named prompt sections, appends the same pointer to the whole prompt.
-- Wraps the upstream `/workflows` command to support a per-invocation effort modifier after `run` (`off`/`high`/`ultra`, with aliases `standard`/`thorough`/`exhaustive`). It strips any standing effort directive from the upstream-generated `workflow-run` message and replaces it for that command only, leaving the session effort unchanged.
+- Wraps the upstream `/workflows` command only to normalize per-invocation effort aliases (`standard`/`thorough`/`exhaustive`) to upstream's canonical `off`/`high`/`ultra` after `run`. Standing `/effort`, canonical modifiers, and the generated `workflow-run` messages remain upstream-owned.
 
 ## Shipped skills (copied upstream assets)
 
