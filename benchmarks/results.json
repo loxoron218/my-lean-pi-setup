@@ -154,9 +154,9 @@
       "displayName": "Dynamic Workflows",
       "group": "lean",
       "leanPackage": "pi-dynamic-workflows-lean",
-      "leanVersion": "3.17.0-lean.1",
+      "leanVersion": "3.19.1",
       "upstreamPackage": "@quintinshaw/pi-dynamic-workflows",
-      "upstreamVersion": "3.17.0",
+      "upstreamVersion": "3.19.1",
       "profiles": [
         {
           "id": "default",

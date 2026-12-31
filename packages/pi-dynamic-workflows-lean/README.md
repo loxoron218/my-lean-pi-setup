@@ -16,8 +16,8 @@ With only this extension enabled, what the model reads on every turn:
 
 | Variant | Breakdown | Total |
 | --- | --- | ---: |
-| Lean `pi-dynamic-workflows-lean@3.17.0-lean.1` | nothing always-on | **0** |
-| Upstream `@quintinshaw/pi-dynamic-workflows@3.17.0` | `workflow` (1,454) + `workflow_control` (470) | **1,924** |
+| Lean `pi-dynamic-workflows-lean@3.19.1` | nothing always-on | **0** |
+| Upstream `@quintinshaw/pi-dynamic-workflows@3.19.1` | `workflow` (1,454) + `workflow_control` (470) | **1,924** |
 
 <sub>Method: Pi 1.4.0, each variant measured in its own temporary process with an empty working directory and configuration. Package tools, package-provided skill descriptions and `before_agent_start` additions are counted; built-in tools, unrelated skills, context files, session history, user messages, other extensions, runtime UI and slash commands are not. Tokens are estimated as `ceil(characters / 4)`, not billed tokens.</sub>
 <!-- token-benchmark:benchmark:end -->
@@ -44,7 +44,7 @@ Nothing workflow-related is active at startup. Ask for a workflow using a trigge
 
 In Plan mode, add `workflow` and `workflow_control` to `/plan tools` or `defaultPlanTools`, then start Plan mode again so the policy is captured. The Plan-mode gate still applies: without that explicit opt-in, workflow calls remain blocked by Plan mode.
 
-For a one-off effort level, put it immediately after `run`; it does not change the session's standing effort:
+Upstream owns standing `/effort` and per-run effort handling. The wrapper additionally accepts aliases for a one-off effort level immediately after `run`; it does not change the session's standing effort:
 
 ```text
 /workflows run ultra <prompt>        # ULTRA (alias: exhaustive)
@@ -68,8 +68,8 @@ Remove this package and, if needed, load upstream `@quintinshaw/pi-dynamic-workf
 
 ## Versions
 
-- Lean wrapper: `3.17.0-lean.1`
-- Upstream dependency is pinned to `@quintinshaw/pi-dynamic-workflows@3.17.0`.
+- Lean wrapper: `3.19.1`
+- Upstream dependency is pinned to `@quintinshaw/pi-dynamic-workflows@3.19.1`.
 
 ## Development
 

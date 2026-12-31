@@ -36,6 +36,7 @@ function stubCtx(cwd, mode = "print") {
     cwd,
     hasUI: true,
     mode,
+    isIdle: () => true,
     ui,
     sessionManager: {
       getSessionId: () => "test-session",
@@ -59,6 +60,7 @@ async function setup(t, active = ["read", "bash"]) {
   let activeTools = [...active];
   let sent = 0;
   const messages = [];
+  const userMessages = [];
   const pi = {
     registerTool(tool) {
       tools.push(tool);
@@ -93,6 +95,10 @@ async function setup(t, active = ["read", "bash"]) {
       sent += 1;
       messages.push({ message, options });
     },
+    async sendUserMessage(message, options) {
+      sent += 1;
+      userMessages.push({ message, options });
+    },
   };
 
   await activateExtension(pi);
@@ -106,7 +112,7 @@ async function setup(t, active = ["read", "bash"]) {
     await emit("session_shutdown", { reason: "quit" });
   });
 
-  return { root, cwd, ctx, pi, tools, commands, handlers, activeSets, emit, sent: () => sent, messages };
+  return { root, cwd, ctx, pi, tools, commands, handlers, activeSets, emit, sent: () => sent, messages, userMessages };
 }
 
 async function start(h) {
@@ -141,6 +147,16 @@ async function beforeAgentStart(h, prompt = "hello") {
   let result;
   for (const handler of h.handlers.get("before_agent_start") ?? []) result = await handler(event, h.ctx);
   return { event, result };
+}
+
+async function idleForcedRun(h, args) {
+  const before = h.userMessages.length;
+  await h.commands.get("workflows").handler(args, h.ctx);
+  assert.equal(h.userMessages.length, before + 1);
+  const { message, options } = h.userMessages.at(-1);
+  const { result } = await beforeAgentStart(h, message);
+  assert.equal(result?.message?.customType, "workflow-run");
+  return { prompt: message, options, content: result.message.content };
 }
 
 describe("registration and scheduling", () => {
@@ -247,15 +263,21 @@ describe("semantic arming", () => {
     assert.deepEqual(h.pi.getActiveTools(), ["read", "bash", "workflow", "workflow_control"]);
   });
 
-  it("arms on substantive standing-effort input", async (t) => {
+  it("arms on substantive standing-effort input and preserves upstream's directive", async (t) => {
     const h = await setup(t);
     await start(h);
     await h.commands.get("effort").handler("high", h.ctx);
     h.activeSets.length = 0;
 
-    const result = await input(h, "Investigate and fix the failing parser tests across the project");
-    assert.equal(result.action, "transform");
+    const text = "Investigate and fix the failing parser tests across the project";
+    const result = await input(h, text);
+    assert.equal(result.action, "continue");
     assert.deepEqual(h.pi.getActiveTools(), ["read", "bash", "workflow", "workflow_control"]);
+
+    const { event, result: beforeResult } = await beforeAgentStart(h, text);
+    assert.equal(beforeResult, undefined);
+    assert.match(event.systemPromptOptions.sections.pi_dynamic_workflows_armed, /Effort: HIGH/);
+    assert.match(event.systemPromptOptions.sections.pi_dynamic_workflows_lean_skills, /workflow-authoring/);
   });
 
   it("arms on /workflows run but not workflow management commands", async (t) => {
@@ -273,35 +295,53 @@ describe("semantic arming", () => {
     assert.equal(h.sent(), sentBeforeRun + 1);
   });
 
-  it("accepts a per-command run effort modifier without changing session effort", async (t) => {
+  it("accepts per-command run effort modifiers and aliases without changing session effort", async (t) => {
     const h = await setup(t);
     await start(h);
     h.activeSets.length = 0;
 
-    await h.commands.get("workflows").handler("run ultra fix the failing tests", h.ctx);
+    const ultra = await idleForcedRun(h, "run ultra fix the failing tests");
     assert.deepEqual(h.pi.getActiveTools(), ["read", "bash", "workflow", "workflow_control"]);
-    const ultra = h.messages.at(-1).message.content;
-    assert.match(ultra, /^fix the failing tests\n/);
-    assert.match(ultra, /Effort: ULTRA/);
-    assert.doesNotMatch(ultra, /Effort: HIGH/);
+    assert.equal(ultra.options.deliverAs, "followUp");
+    assert.equal(ultra.prompt, "fix the failing tests");
+    assert.match(ultra.content, /^fix the failing tests\n/);
+    assert.match(ultra.content, /Effort: ULTRA/);
+    assert.doesNotMatch(ultra.content, /Effort: HIGH/);
 
-    await h.commands.get("workflows").handler("run high check the API", h.ctx);
-    const high = h.messages.at(-1).message.content;
-    assert.match(high, /^check the API\n/);
-    assert.match(high, /Effort: HIGH/);
-    assert.doesNotMatch(high, /Effort: ULTRA/);
+    const exhaustive = await idleForcedRun(h, "run exhaustive fix the failing tests");
+    assert.equal(exhaustive.prompt, ultra.prompt);
+    assert.equal(exhaustive.content, ultra.content);
+
+    const high = await idleForcedRun(h, "run high check the API");
+    assert.match(high.content, /^check the API\n/);
+    assert.match(high.content, /Effort: HIGH/);
+    assert.doesNotMatch(high.content, /Effort: ULTRA/);
+
+    const thorough = await idleForcedRun(h, "run thorough check the API");
+    assert.equal(thorough.prompt, high.prompt);
+    assert.equal(thorough.content, high.content);
 
     await h.commands.get("effort").handler("ultra", h.ctx);
-    await h.commands.get("workflows").handler("run off answer directly", h.ctx);
-    const off = h.messages.at(-1).message.content;
-    assert.match(off, /^answer directly\n/);
-    assert.doesNotMatch(off, /Effort: (HIGH|ULTRA)/);
+    const off = await idleForcedRun(h, "run off answer directly");
+    assert.equal(off.prompt, "answer directly");
+    assert.doesNotMatch(off.content, /Effort: (HIGH|ULTRA)/);
+
+    const standard = await idleForcedRun(h, "run standard answer directly");
+    assert.equal(standard.prompt, off.prompt);
+    assert.equal(standard.content, off.content);
+    assert.deepEqual(h.pi.getActiveTools(), ["read", "bash", "workflow", "workflow_control"]);
+  });
+
+  it("sends upstream's self-contained workflow-run message on busy turns", async (t) => {
+    const h = await setup(t);
+    await start(h);
+    h.ctx.isIdle = () => false;
 
     await h.commands.get("workflows").handler("run exhaustive alias check", h.ctx);
-    const alias = h.messages.at(-1).message.content;
-    assert.match(alias, /^alias check\n/);
-    assert.match(alias, /Effort: ULTRA/);
-    assert.deepEqual(h.pi.getActiveTools(), ["read", "bash", "workflow", "workflow_control"]);
+    const message = h.messages.at(-1).message;
+    assert.equal(message.customType, "workflow-run");
+    assert.match(message.content, /^alias check\n/);
+    assert.match(message.content, /Effort: ULTRA/);
   });
 
   it("arms both tools when a saved workflow's run event activates workflow_control", async (t) => {

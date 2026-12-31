@@ -1,6 +1,6 @@
 {
   "dependencies": {
-    "@quintinshaw/pi-dynamic-workflows": "3.17.0"
+    "@quintinshaw/pi-dynamic-workflows": "3.19.1"
   },
   "description": "Session-armed wrapper for pi-dynamic-workflows: zero startup tool or skill context, full upstream behavior after the user starts a workflow.",
   "devDependencies": {
@@ -47,5 +47,5 @@
     "typecheck": "tsc -p tsconfig.json"
   },
   "type": "module",
-  "version": "3.17.0-lean.1"
+  "version": "3.19.1"
 }

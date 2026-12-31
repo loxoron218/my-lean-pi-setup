@@ -16,8 +16,8 @@
 
 | 版本 | 构成 | 合计 |
 | --- | --- | ---: |
-| Lean `pi-dynamic-workflows-lean@3.17.0-lean.1` | 无常驻内容 | **0** |
-| 上游 `@quintinshaw/pi-dynamic-workflows@3.17.0` | `workflow` (1,454) + `workflow_control` (470) | **1,924** |
+| Lean `pi-dynamic-workflows-lean@3.19.1` | 无常驻内容 | **0** |
+| 上游 `@quintinshaw/pi-dynamic-workflows@3.19.1` | `workflow` (1,454) + `workflow_control` (470) | **1,924** |
 
 <sub>测量方式：Pi 1.4.0，每个版本在独立的临时进程里测，工作目录和配置都是空的。计入包提供的工具、包自带的 skill 描述和 `before_agent_start` 注入的内容；不计内置工具、无关 Skills、上下文文件、会话历史、用户消息、其他扩展、运行时 UI 和 Slash Commands。Token 按 `ceil(字符数 / 4)` 估算，不是实际计费值。</sub>
 <!-- token-benchmark:benchmark:end -->
@@ -44,7 +44,7 @@ pi install npm:pi-dynamic-workflows-lean
 
 在 Plan mode 中，请通过 `/plan tools` 或 `defaultPlanTools` 加入 `workflow` 与 `workflow_control`，然后重新开始 Plan mode 以捕获策略。Plan mode 的门控仍然生效：没有显式勾选时，工作流调用仍会被 Plan mode 拦截。
 
-如需为单次命令指定强度，把强度放在 `run` 之后；它不会改变会话的常驻 effort：
+上游负责常驻 `/effort` 与单次命令强度处理。本封装额外接受紧跟在 `run` 后的强度别名；它不会改变会话的常驻 effort：
 
 ```text
 /workflows run ultra <prompt>        # ULTRA（别名：exhaustive）
@@ -68,8 +68,8 @@ pi install npm:pi-dynamic-workflows-lean
 
 ## 版本
 
-- 精简封装：`3.17.0-lean.1`
-- 上游依赖锁定为 `@quintinshaw/pi-dynamic-workflows@3.17.0`。
+- 精简封装：`3.19.1`
+- 上游依赖锁定为 `@quintinshaw/pi-dynamic-workflows@3.19.1`。
 
 ## 开发
 
